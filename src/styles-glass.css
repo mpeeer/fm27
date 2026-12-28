@@ -270,8 +270,10 @@ body {
   box-shadow: inset 0 1px 2px rgba(15, 35, 70, 0.04);
 }
 
-.text-input::placeholder {
-  color: #8fa1bd;
+.text-input::placeholder,
+.search-box input::placeholder {
+  color: #5f7190;
+  opacity: 1;
 }
 
 .text-input:focus,
@@ -350,7 +352,7 @@ input[type='range']::-moz-range-thumb {
 }
 
 .data-table th {
-  color: #6b7f9e;
+  color: var(--muted);
   border-bottom-color: rgba(148, 170, 205, 0.3);
 }
 
@@ -666,7 +668,7 @@ input[type='range']::-moz-range-thumb {
   margin: 0 auto;
   padding: 16px 18px 22px;
   border-top: 1px solid rgba(148, 170, 205, 0.26);
-  color: #5d7191;
+  color: #4f6384;
 }
 
 .title-footer .title-link {
@@ -739,7 +741,7 @@ input[type='range']::-moz-range-thumb {
 }
 
 .nav-label {
-  color: #6c81a2;
+  color: #5b7092;
 }
 
 .nav-item {
@@ -788,7 +790,7 @@ input[type='range']::-moz-range-thumb {
 }
 
 .autosave-flag {
-  color: #6b7f9e;
+  color: var(--muted);
 }
 
 .autosave-flag i {
@@ -811,7 +813,7 @@ input[type='range']::-moz-range-thumb {
 }
 
 .topbar-budget span {
-  color: #6b7f9e;
+  color: var(--muted);
 }
 
 .count-badge {
@@ -1070,6 +1072,23 @@ input[type='range']::-moz-range-thumb {
   background: rgba(255, 255, 255, 0.92);
 }
 
+.hero-team-role,
+.score-team span,
+.report-team span,
+.hero-team-sub {
+  color: rgba(247, 245, 236, 0.72);
+}
+
+.hero-vs small,
+.preview-vs small {
+  color: rgba(247, 245, 236, 0.8);
+}
+
+.preview-vs em,
+.season-banner-action > span {
+  color: rgba(247, 245, 236, 0.7);
+}
+
 /* ---------- Home ---------- */
 
 .pulse-main {
@@ -1249,6 +1268,25 @@ input[type='range']::-moz-range-thumb {
 
 .pitch-legend {
   color: #5b6d8a;
+}
+
+.pitch-token.team-mate .token-shirt {
+  box-shadow: 0 0 0 3px #4ade80, 0 5px 12px rgba(0, 0, 0, 0.32);
+}
+
+.pitch-token.team-mate .token-name {
+  background: rgba(20, 83, 56, 0.92);
+  color: #bbf7d0;
+}
+
+.legend-selected {
+  background: var(--yellow);
+  box-shadow: 0 0 0 2px rgba(94, 234, 212, 0.35);
+}
+
+.legend-swap {
+  background: #4ade80;
+  box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.32);
 }
 
 .slider-row {
@@ -2014,6 +2052,31 @@ input[type='range']::-moz-range-thumb {
   .title-nav {
     width: calc(100% - 16px);
     margin-top: 8px;
+    gap: 8px;
+    padding: 9px 10px 9px 12px;
+  }
+
+  .title-brand {
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .title-brand strong {
+    font-size: 20px;
+    white-space: nowrap;
+  }
+
+  .title-brand .brand-text small {
+    font-size: 8px;
+    letter-spacing: 0.12em;
+    white-space: nowrap;
+  }
+
+  .title-nav .title-link {
+    flex-shrink: 0;
+    white-space: nowrap;
+    padding: 0 10px;
+    font-size: 11.5px;
   }
 
   .title-hero {
@@ -2031,5 +2094,24 @@ input[type='range']::-moz-range-thumb {
 
   .feature-grid {
     gap: 9px;
+  }
+}
+
+@media (max-width: 390px) {
+  .title-brand .brand-mark-svg {
+    width: 34px;
+    height: 34px;
+  }
+
+  .title-brand strong {
+    font-size: 19px;
+  }
+
+  .title-brand .brand-text small {
+    display: none;
+  }
+
+  .title-nav .title-link {
+    padding: 0 9px;
   }
 }
