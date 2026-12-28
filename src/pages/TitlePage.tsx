@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowRight, CheckCircle2, CirclePlay, FileCheck2, SlidersHorizontal, UsersRound } from 'lucide-react';
-import { CLUBS, CLUB_MAP, TOTAL_ROUNDS } from '../game/data';
+import { CLUB_MAP, LEAGUES, clubsForLeague, totalRoundsFor } from '../game/data';
 import { teamName, teamShortName } from '../game/player';
 import type { Career, LeagueId } from '../game/types';
 import { Crest, MiniMark } from '../components/Crest';
@@ -59,10 +59,11 @@ function StadiumArt() {
 
 export function TitlePage({ savedCareer, onStart, onContinue }: TitlePageProps) {
   const [leagueId, setLeagueId] = useState<LeagueId>('men');
-  const [clubId, setClubId] = useState<string>('kingsport');
+  const [clubId, setClubId] = useState<string>(() => clubsForLeague('men')[0].id);
   const [managerName, setManagerName] = useState('Jamie Hale');
   const [showLicensing, setShowLicensing] = useState(false);
-  const selected = CLUB_MAP[clubId] ?? CLUBS[0];
+  const clubs = clubsForLeague(leagueId);
+  const selected = CLUB_MAP[clubId] ?? clubs[0];
 
   if (showLicensing) {
     return <LicensingPage standalone onBack={() => setShowLicensing(false)} />;
@@ -104,20 +105,22 @@ export function TitlePage({ savedCareer, onStart, onContinue }: TitlePageProps) 
           <p className="title-tagline">Run the club. Own the matchday.</p>
           <p className="title-lede">
             Build a squad, set the press and make the call from the dugout. Football 27 is a complete club management
-            game with men’s and women’s leagues, live 2D matchdays and a fully original football universe.
+            game with the Premier League and the Women’s Super League, real players, live 2D matchdays and original crest artwork.
           </p>
 
           {savedCareer && (
             <div className="continue-card">
               <div className="continue-crest">
-                <Crest club={CLUB_MAP[savedCareer.clubId] ?? CLUBS[0]} size={46} />
+                <Crest club={CLUB_MAP[savedCareer.clubId] ?? clubsForLeague(savedCareer.leagueId)[0]} size={46} />
               </div>
               <div className="continue-text">
                 <span className="continue-label">Your saved career</span>
                 <strong>{teamName(savedCareer.userTeamId)}</strong>
                 <span>
                   {savedCareer.manager.name} · Season {savedCareer.seasonYear}/{String(savedCareer.seasonYear + 1).slice(2)} ·{' '}
-                  {savedCareer.seasonComplete ? 'Season complete' : `Matchday ${Math.min(savedCareer.round + 1, TOTAL_ROUNDS)} of ${TOTAL_ROUNDS}`}
+                  {savedCareer.seasonComplete
+                    ? 'Season complete'
+                    : `Matchday ${Math.min(savedCareer.round + 1, totalRoundsFor(savedCareer.leagueId))} of ${totalRoundsFor(savedCareer.leagueId)}`}
                 </span>
               </div>
               <button className="btn btn-primary continue-btn" onClick={onContinue}>
@@ -151,8 +154,8 @@ export function TitlePage({ savedCareer, onStart, onContinue }: TitlePageProps) 
             <div className="feature-item">
               <span className="feature-icon"><FileCheck2 size={19} /></span>
               <div>
-                <strong>Cleared for play</strong>
-                <p>Original clubs, players and crests, with a full licence register.</p>
+                <strong>Real clubs and players</strong>
+                <p>Premier League and WSL squads, with original crest artwork and a full data register.</p>
               </div>
             </div>
           </div>
@@ -172,11 +175,14 @@ export function TitlePage({ savedCareer, onStart, onContinue }: TitlePageProps) 
                 <button
                   key={lg}
                   className={leagueId === lg ? 'active' : ''}
-                  onClick={() => setLeagueId(lg)}
+                  onClick={() => {
+                    setLeagueId(lg);
+                    setClubId(clubsForLeague(lg)[0].id);
+                  }}
                   aria-pressed={leagueId === lg}
                 >
-                  <strong>{lg === 'men' ? 'Men’s League' : 'Women’s League'}</strong>
-                  <span>{lg === 'men' ? 'Meridian Men’s League' : 'Meridian Women’s League'}</span>
+                  <strong>{LEAGUES[lg].name}</strong>
+                  <span>{clubsForLeague(lg).length} clubs · {totalRoundsFor(lg)} matchdays</span>
                 </button>
               ))}
             </div>
@@ -190,9 +196,9 @@ export function TitlePage({ savedCareer, onStart, onContinue }: TitlePageProps) 
               </span>
             </div>
             <div className="club-select-grid" role="group" aria-label="Clubs">
-              {CLUBS.map((club) => {
+              {clubs.map((club) => {
                 const active = club.id === clubId;
-                const clubStrength = leagueId === 'men' ? club.menStrength : club.womenStrength;
+                const clubStrength = club.strength;
                 return (
                   <button
                     key={club.id}
@@ -234,12 +240,12 @@ export function TitlePage({ savedCareer, onStart, onContinue }: TitlePageProps) 
           <button className="btn btn-primary btn-lg setup-start" onClick={handleStart} disabled={!managerName.trim()}>
             {savedCareer ? 'Start new career' : 'Start your career'} <ArrowRight size={18} />
           </button>
-          <p className="setup-foot">Autosaves on this device. No account needed. All clubs, players and crests are original.</p>
+          <p className="setup-foot">Autosaves on this device. No account needed. Real 2026/27 squads; ratings are game estimates; crests are original artwork.</p>
         </section>
       </main>
 
       <footer className="title-footer">
-        <span>Football 27 is an original, unaffiliated football management game. All club, league and player identities are fictional.</span>
+        <span>Football 27 is an independent, unaffiliated football management game. Real club and player names are used for identification only; all crests are original artwork.</span>
         <button className="title-link" onClick={() => setShowLicensing(true)}>
           Read the licence register
         </button>

@@ -50,8 +50,8 @@ export interface ClubBrand {
   prestige: number;
   colors: { primary: string; secondary: string; accent: string };
   crest: { shape: CrestShape; pattern: CrestPattern };
-  menStrength: number;
-  womenStrength: number;
+  /** Base squad rating for this club's league (men's clubs only play in the men's league and so on). */
+  strength: number;
   bio: string;
 }
 

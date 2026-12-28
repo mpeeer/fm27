@@ -10,6 +10,7 @@ import {
   WOMEN_FIRST_NAMES,
   groupForPosition,
 } from './data';
+import { REAL_SQUADS } from './squads';
 import { clamp, roundTo } from './format';
 import type { AttrKey, LeagueId, Player, PositionCode, ScoutRegion } from './types';
 
@@ -230,21 +231,29 @@ export function generateSquad(
   idPrefix: string,
 ): Player[] {
   const teamId = `${clubId}__${leagueId}`;
+  const seeds = REAL_SQUADS[clubId] ?? [];
   const players: Player[] = [];
   SQUAD_TEMPLATE.forEach((entry, index) => {
-    const age = rng() < 0.16 ? randInt(rng, 18, 20) : rng() < 0.12 ? randInt(rng, 32, 34) : randInt(rng, 21, 30);
-    const target = clamp(Math.round(strength + entry.delta + (rng() * 4 - 2)), 52, 90);
+    const seed = seeds[index];
+    const age = seed ? seed.age : rng() < 0.16 ? randInt(rng, 18, 20) : rng() < 0.12 ? randInt(rng, 32, 34) : randInt(rng, 21, 30);
+    // Real players keep the same rating in every save: squad strength plus the depth-chart delta.
+    // Generated names are only a fallback for a club without a real squad.
+    const target = seed
+      ? clamp(Math.round(strength + entry.delta), 52, 93)
+      : clamp(Math.round(strength + entry.delta + (rng() * 4 - 2)), 52, 90);
+    if (seed) used.add(seed.name);
     const player = makePlayer({
       id: `${idPrefix}-${index + 1}`,
-      name: makeName(rng, leagueId === 'women' ? 'women' : 'men', used),
-      number: entry.number,
+      name: seed ? seed.name : makeName(rng, leagueId === 'women' ? 'women' : 'men', used),
+      number: seed ? seed.number : entry.number,
       position: entry.pos,
       targetOverall: target,
       age,
       teamId,
       leagueId,
       rng,
-      contractYears: leagueId === 'men' || leagueId === 'women' ? [3, 2, 3, 1, 4][randInt(rng, 0, 4)] : 2,
+      nationality: seed?.nationality,
+      contractYears: [3, 2, 3, 1, 4][randInt(rng, 0, 4)],
     });
     players.push(player);
   });
@@ -335,8 +344,8 @@ export function teamName(teamId: string): string {
 }
 
 export function teamShortName(teamId: string): string {
-  const [clubId, leagueId] = teamId.split('__');
+  const [clubId] = teamId.split('__');
   const club = CLUB_MAP[clubId];
   if (!club) return teamId;
-  return leagueId === 'women' ? `${club.shortName} Women` : club.shortName;
+  return club.shortName;
 }

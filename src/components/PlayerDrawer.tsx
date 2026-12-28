@@ -240,7 +240,7 @@ export function PlayerDrawer({
           </section>
 
           <p className="drawer-footnote">
-            Player development follows the weekly plan on the Training ground. All player identities are original Football 27 creations.
+            Player development follows the weekly plan on the Training ground. Ratings, wages and growth are game estimates, not official data.
           </p>
         </div>
       </aside>

@@ -11,7 +11,7 @@ import {
   userPlayers,
   wageSpend,
 } from '../game/career';
-import { LEAGUES, TOTAL_ROUNDS } from '../game/data';
+import { LEAGUES, totalRoundsFor } from '../game/data';
 import { formatDateLong, formatDateShort, moneyShort, ordinal, pct } from '../game/format';
 import { playerOverall } from '../game/player';
 import type { Career } from '../game/types';
@@ -64,7 +64,7 @@ export function ControlPanel({ career, screen, unreadCount, onNavigate, onAutoPi
       : '—';
   const nextMatchday = career.seasonComplete
     ? 'Season complete'
-    : `Matchday ${Math.min(career.round + 1, TOTAL_ROUNDS)} of ${TOTAL_ROUNDS}`;
+    : `Matchday ${Math.min(career.round + 1, totalRoundsFor(career.leagueId))} of ${totalRoundsFor(career.leagueId)}`;
   const positionLabel = `${ordinal(getUserPosition(career))} in ${league.shortName}`;
   const seasonLabel = `${career.seasonYear}/${String(career.seasonYear + 1).slice(2)}`;
   const freeAgents = career.freeAgents.length;

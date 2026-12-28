@@ -10,7 +10,7 @@ import {
   TrendingUp,
   Trophy,
 } from 'lucide-react';
-import { LEAGUES, TOTAL_ROUNDS } from '../game/data';
+import { LEAGUES, totalRoundsFor } from '../game/data';
 import {
   FACILITY_INFO,
   effectiveCapacity,
@@ -53,7 +53,7 @@ export function ClubPage({ career, onUpgrade, notify }: ClubPageProps) {
   const userRow = table.find((r) => r.teamId === career.userTeamId);
   const played = userRow?.played ?? 0;
   const points = userRow?.points ?? 0;
-  const maxPossible = points + (TOTAL_ROUNDS - played) * 3;
+  const maxPossible = points + (totalRoundsFor(career.leagueId) - played) * 3;
   const capacity = effectiveCapacity(club, career.facilities);
   const posTargetMet = pos <= career.board.targetPosition;
   const pointsOnTrack = maxPossible >= career.board.targetPoints;
@@ -114,11 +114,11 @@ export function ClubPage({ career, onUpgrade, notify }: ClubPageProps) {
             <div>
               <span>League</span>
               <strong>{league.shortName}</strong>
-              <small>{TOTAL_ROUNDS} matchdays</small>
+              <small>{totalRoundsFor(career.leagueId)} matchdays</small>
             </div>
           </div>
           <p className="licence-inline">
-            Original Football 27 identity · Certificate FM27-CLB-{club.abbr} · Cleared for play
+            Real club identity · Ref. FM27-CLB-{club.id.toUpperCase()} · Original crest artwork
           </p>
         </section>
 
@@ -284,7 +284,7 @@ export function ClubPage({ career, onUpgrade, notify }: ClubPageProps) {
             <div className="empty-state compact">
               <Trophy size={26} />
               <h3>No completed seasons yet</h3>
-              <p>Your first campaign is under way. Finish all 14 matchdays to write the first line in the record book.</p>
+              <p>Your first campaign is under way. Finish all {totalRoundsFor(career.leagueId)} matchdays to write the first line in the record book.</p>
             </div>
           ) : (
             <div className="table-wrap">

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CalendarDays, Trophy } from 'lucide-react';
-import { CLUB_MAP, LEAGUES, TOTAL_ROUNDS } from '../game/data';
+import { CLUB_MAP, LEAGUES, totalRoundsFor } from '../game/data';
 import {
   clubIdOfTeam,
   getResultForFixture,
@@ -21,12 +21,23 @@ interface SeasonPageProps {
   notify: (message: string, tone?: 'success' | 'error' | 'info') => void;
 }
 
+function roundToShow(career: Career, leagueId: LeagueId): number {
+  const rounds = totalRoundsFor(leagueId);
+  const fixtures = career.fixtures[leagueId] ?? [];
+  const complete =
+    fixtures.length > 0 && fixtures.every((roundFixtures) => roundFixtures.every((f) => Boolean(getResultForFixture(career, f.id))));
+  return complete ? rounds - 1 : Math.min(career.round, rounds - 1);
+}
+
 export function SeasonPage({ career, onStartNextSeason, notify }: SeasonPageProps) {
   const [viewLeague, setViewLeague] = useState<LeagueId>(career.leagueId);
-  const [selectedRound, setSelectedRound] = useState<number>(
-    career.seasonComplete ? TOTAL_ROUNDS - 1 : Math.min(career.round, TOTAL_ROUNDS - 1),
-  );
+  const [selectedRound, setSelectedRound] = useState<number>(() => roundToShow(career, career.leagueId));
   const table = getStandings(career, viewLeague);
+  const viewRounds = totalRoundsFor(viewLeague);
+  const viewFixtures = career.fixtures[viewLeague] ?? [];
+  const viewComplete =
+    viewFixtures.length > 0 &&
+    viewFixtures.every((roundFixtures) => roundFixtures.every((f) => Boolean(getResultForFixture(career, f.id))));
   const scorers = getTopScorers(career, viewLeague, 5);
   const assists = getTopAssists(career, viewLeague, 5);
   const fixtures = career.fixtures[viewLeague][selectedRound] ?? [];
@@ -47,10 +58,22 @@ export function SeasonPage({ career, onStartNextSeason, notify }: SeasonPageProp
           <p className="page-sub">{league.tagline}</p>
         </div>
         <div className="league-switch" role="group" aria-label="Choose league to view">
-          <button className={viewLeague === career.leagueId ? 'active' : ''} onClick={() => setViewLeague(career.leagueId)}>
+          <button
+            className={viewLeague === career.leagueId ? 'active' : ''}
+            onClick={() => {
+              setViewLeague(career.leagueId);
+              setSelectedRound(roundToShow(career, career.leagueId));
+            }}
+          >
             Your league · {LEAGUES[career.leagueId].shortName}
           </button>
-          <button className={viewLeague === otherLeague ? 'active' : ''} onClick={() => setViewLeague(otherLeague)}>
+          <button
+            className={viewLeague === otherLeague ? 'active' : ''}
+            onClick={() => {
+              setViewLeague(otherLeague);
+              setSelectedRound(roundToShow(career, otherLeague));
+            }}
+          >
             {LEAGUES[otherLeague].shortName}
           </button>
         </div>
@@ -74,6 +97,7 @@ export function SeasonPage({ career, onStartNextSeason, notify }: SeasonPageProp
               className="btn btn-primary btn-lg"
               onClick={() => {
                 onStartNextSeason();
+                setViewLeague(career.leagueId);
                 setSelectedRound(0);
                 notify(`Season ${career.seasonYear + 1}/${String(career.seasonYear + 2).slice(2)} begins. Pre-season is complete.`, 'success');
               }}
@@ -92,7 +116,7 @@ export function SeasonPage({ career, onStartNextSeason, notify }: SeasonPageProp
               <h2>League table</h2>
               <p className="panel-sub">{league.name} · {isUserLeague ? 'Your division' : 'The other division'}</p>
             </div>
-            <span className="tag"><Trophy size={13} /> {career.seasonComplete ? 'Final table' : `Matchday ${Math.min(career.round + 1, TOTAL_ROUNDS)}`}</span>
+            <span className="tag"><Trophy size={13} /> {viewComplete ? 'Final table' : `Matchday ${Math.min(career.round + 1, viewRounds)}`}</span>
           </div>
           <div className="table-wrap">
             <table className="data-table standings-table">
@@ -148,7 +172,7 @@ export function SeasonPage({ career, onStartNextSeason, notify }: SeasonPageProp
             </table>
           </div>
           <div className="table-caption">
-            {league.tagline} {career.seasonComplete ? 'Final standings after 14 matchdays.' : 'Three points for a win, one for a draw. Goal difference separates level teams.'}
+            {league.tagline} {viewComplete ? `Final standings after ${viewRounds} matchdays.` : 'Three points for a win, one for a draw. Goal difference separates level teams.'}
           </div>
         </section>
 
@@ -214,9 +238,9 @@ export function SeasonPage({ career, onStartNextSeason, notify }: SeasonPageProp
             <CalendarDays size={18} />
           </div>
           <div className="round-picker" role="tablist" aria-label="Choose matchday">
-            {Array.from({ length: TOTAL_ROUNDS }).map((_, r) => {
-              const played = (career.fixtures[viewLeague][r] ?? []).every((f) => Boolean(getResultForFixture(career, f.id)));
-              const isCurrent = !career.seasonComplete && r === career.round;
+            {Array.from({ length: viewRounds }).map((_, r) => {
+              const played = (viewFixtures[r] ?? []).every((f) => Boolean(getResultForFixture(career, f.id)));
+              const isCurrent = !viewComplete && r === Math.min(career.round, viewRounds - 1);
               return (
                 <button
                   key={r}

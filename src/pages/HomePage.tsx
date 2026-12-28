@@ -14,7 +14,7 @@ import {
   CLUB_MAP,
   FORMATION_MAP,
   LEAGUES,
-  TOTAL_ROUNDS,
+  totalRoundsFor,
 } from '../game/data';
 import {
   clubIdOfTeam,
@@ -155,7 +155,7 @@ export function HomePage({ career, onNavigate, onOpenInbox, onOpenLastMatch, til
       <section className="hero-match home-hero hero-complete">
         <div className="hero-top">
           <span className="hero-pill">Season {career.seasonYear}/{String(career.seasonYear + 1).slice(2)}</span>
-          <span>{formatDateLong(roundDateIso(career, Math.max(0, TOTAL_ROUNDS - 1)))}</span>
+          <span>{formatDateLong(roundDateIso(career, Math.max(0, totalRoundsFor(career.leagueId) - 1)))}</span>
         </div>
         <div className="hero-complete-body">
           <div className="hero-trophy"><Trophy size={34} /></div>
@@ -490,7 +490,7 @@ export function HomePage({ career, onNavigate, onOpenInbox, onOpenLastMatch, til
           <p className="page-sub">
             {career.seasonComplete
               ? 'The season is in the books. Review the table and plan your next campaign.'
-              : `Matchday ${career.round + 1} of ${TOTAL_ROUNDS}. ${nextOpponent ? `Next up: ${nextOpponent}.` : ''}`}
+              : `Matchday ${career.round + 1} of ${totalRoundsFor(career.leagueId)}. ${nextOpponent ? `Next up: ${nextOpponent}.` : ''}`}
           </p>
         </div>
         <div className="page-head-actions">
