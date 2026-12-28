@@ -149,7 +149,7 @@ export function ScoutingPage({ career, onAssign, onRecall, notify }: ScoutingPag
                   {busy && assignment && region ? (
                     <div className="scout-busy">
                       <span className="tag tag-scouted"><MapPin size={13} /> Scouting {region.name}</span>
-                      <p>Report due in {Math.max(0, assignment.duration - assignment.progress)} matchdays. You will get a message in your inbox with three new prospects.</p>
+                      <p>Report due in {Math.max(0, assignment.duration - assignment.progress)} matchdays. You will get a message in Messages with three new prospects.</p>
                     </div>
                   ) : (
                     <>
@@ -226,7 +226,7 @@ export function ScoutingPage({ career, onAssign, onRecall, notify }: ScoutingPag
             <div className="panel-head">
               <div>
                 <h2>Latest reports</h2>
-                <p className="panel-sub">Completed trips land in your inbox and in the free agent list.</p>
+                <p className="panel-sub">Completed trips land in Messages and in the free agent list.</p>
               </div>
               <UsersRound size={18} />
             </div>
@@ -245,7 +245,7 @@ export function ScoutingPage({ career, onAssign, onRecall, notify }: ScoutingPag
                   </div>
                 ))}
                 <p className="field-hint">
-                  Open the Inbox for the full verdict on every player. Completed prospects appear in the free agent list in the Transfer room.
+                  Open Messages for the full verdict on every player. Completed prospects appear in the free agent list under Recruitment.
                 </p>
               </div>
             )}

@@ -354,7 +354,7 @@ export function createCareer(input: {
     base,
     'club',
     'Your licence pack is ready',
-    `Every competition, club, crest and player in Football 27 is original to this game. No real-world league, club, player, kit or broadcaster is used.\n\nThe Licensing hub in the sidebar holds the full register: league and club identities, the method behind every crest and player name, and the open-source notices for the software that powers the game.`,
+    `Every competition, club, crest and player in Football 27 is original to this game. No real-world league, club, player, kit or broadcaster is used.\n\nThe Licensing screen in the Club menu holds the full register: league and club identities, the method behind every crest and player name, and the open-source notices for the software that powers the game.`,
   );
   base.updatedAt = Date.now();
   return base;

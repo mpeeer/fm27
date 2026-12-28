@@ -66,7 +66,7 @@ export function SeasonPage({ career, onStartNextSeason, notify }: SeasonPageProp
             <h2>{champion ? teamName(champion.teamId) : 'Champions'} lift the trophy</h2>
             <p>
               {teamName(career.userTeamId)} finished <strong>{userPos > 0 ? ordinal(userPos) : '—'}</strong> with <strong>{userRow?.points ?? 0} points</strong> in the {LEAGUES[career.leagueId].name}.
-              Prize money and the board review are in your inbox. Starting the next season ages players, runs contract expiries, promotes academy graduates and generates a fresh fixture list.
+              Prize money and the board review are in Messages. Starting the next season ages players, runs contract expiries, promotes academy graduates and generates a fresh fixture list.
             </p>
           </div>
           <div className="season-banner-action">

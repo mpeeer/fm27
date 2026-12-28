@@ -16,6 +16,7 @@ const POS_ORDER: Record<string, number> = {
 };
 
 interface SquadPageProps {
+  view: 'all' | 'shortlist' | 'expiring';
   career: Career;
   onRenew: (id: string) => EngineResult;
   onSell: (id: string) => EngineResult;
@@ -24,7 +25,7 @@ interface SquadPageProps {
   notify: (message: string, tone?: 'success' | 'error' | 'info') => void;
 }
 
-export function SquadPage({ career, onRenew, onSell, onCaptain, onShortlist, notify }: SquadPageProps) {
+export function SquadPage({ view, career, onRenew, onSell, onCaptain, onShortlist, notify }: SquadPageProps) {
   const [query, setQuery] = useState('');
   const [posFilter, setPosFilter] = useState<PosFilter>('ALL');
   const [sortKey, setSortKey] = useState<SortKey>('rating');
@@ -34,10 +35,15 @@ export function SquadPage({ career, onRenew, onSell, onCaptain, onShortlist, not
   const room = wageRoom(career);
   const avgRating = squad.length ? squad.reduce((s, p) => s + playerOverall(p), 0) / squad.length : 0;
   const avgAge = squad.length ? squad.reduce((s, p) => s + p.age, 0) / squad.length : 0;
+  const pool = useMemo(() => {
+    if (view === 'shortlist') return squad.filter((p) => career.shortlist.includes(p.id));
+    if (view === 'expiring') return squad.filter((p) => p.contractYears <= 2);
+    return squad;
+  }, [squad, view, career.shortlist]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = squad.filter((p) => {
+    const list = pool.filter((p) => {
       const groupOk = posFilter === 'ALL' || groupForPosition(p.position) === posFilter;
       const queryOk = !q || p.name.toLowerCase().includes(q) || p.position.toLowerCase().includes(q) || p.nationality.toLowerCase().includes(q);
       return groupOk && queryOk;
@@ -59,15 +65,50 @@ export function SquadPage({ career, onRenew, onSell, onCaptain, onShortlist, not
       }
     });
     return sorted;
-  }, [squad, query, posFilter, sortKey]);
+  }, [pool, query, posFilter, sortKey]);
 
   const counts: Record<PosFilter, number> = {
-    ALL: squad.length,
-    GK: squad.filter((p) => groupForPosition(p.position) === 'GK').length,
-    DEF: squad.filter((p) => groupForPosition(p.position) === 'DEF').length,
-    MID: squad.filter((p) => groupForPosition(p.position) === 'MID').length,
-    ATT: squad.filter((p) => groupForPosition(p.position) === 'ATT').length,
+    ALL: pool.length,
+    GK: pool.filter((p) => groupForPosition(p.position) === 'GK').length,
+    DEF: pool.filter((p) => groupForPosition(p.position) === 'DEF').length,
+    MID: pool.filter((p) => groupForPosition(p.position) === 'MID').length,
+    ATT: pool.filter((p) => groupForPosition(p.position) === 'ATT').length,
   };
+
+  const headCopy =
+    view === 'shortlist'
+      ? {
+          eyebrow: 'Squad · Shortlist',
+          title: 'Shortlist',
+          sub: `Players you are tracking · ${pool.length} ${pool.length === 1 ? 'player' : 'players'}`,
+        }
+      : view === 'expiring'
+        ? {
+            eyebrow: 'Squad · Contracts',
+            title: 'Expiring deals',
+            sub: `Two years or fewer left on the deal · ${pool.length} ${pool.length === 1 ? 'player' : 'players'}`,
+          }
+        : {
+            eyebrow: 'Squad · First team',
+            title: 'First-team squad',
+            sub: `${teamName(career.userTeamId)} · ${squad.length} registered players`,
+          };
+  const emptyTitle =
+    filtered.length === 0 && pool.length === 0
+      ? view === 'shortlist'
+        ? 'No players on the shortlist yet'
+        : view === 'expiring'
+          ? 'No contracts expiring within two years'
+          : 'No players match those filters'
+      : 'No players match those filters';
+  const emptyBody =
+    filtered.length === 0 && pool.length === 0
+      ? view === 'shortlist'
+        ? 'Use the star button on any squad row or in the transfer market to track a player here.'
+        : view === 'expiring'
+          ? 'Every player in the squad has at least three years left on their deal.'
+          : 'Try another position group or clear the search.'
+      : 'Try another position group or clear the search.';
 
   const clearFilters = () => {
     setQuery('');
@@ -78,9 +119,9 @@ export function SquadPage({ career, onRenew, onSell, onCaptain, onShortlist, not
     <>
       <div className="page-head">
         <div>
-          <p className="eyebrow">Squad</p>
-          <h1>First-team squad</h1>
-          <p className="page-sub">{teamName(career.userTeamId)} · {squad.length} registered players</p>
+          <p className="eyebrow">{headCopy.eyebrow}</p>
+          <h1>{headCopy.title}</h1>
+          <p className="page-sub">{headCopy.sub}</p>
         </div>
       </div>
 
@@ -148,10 +189,12 @@ export function SquadPage({ career, onRenew, onSell, onCaptain, onShortlist, not
         <div className="table-wrap">
           {filtered.length === 0 ? (
             <div className="empty-state">
-              <Users size={28} />
-              <h3>No players match those filters</h3>
-              <p>Try another position group or clear the search.</p>
-              <button className="btn btn-secondary btn-sm" onClick={clearFilters}>Clear filters</button>
+              {view === 'shortlist' ? <Star size={28} /> : <Users size={28} />}
+              <h3>{emptyTitle}</h3>
+              <p>{emptyBody}</p>
+              {(pool.length > 0 || query.trim() !== '' || posFilter !== 'ALL') && (
+                <button className="btn btn-secondary btn-sm" onClick={clearFilters}>Clear filters</button>
+              )}
             </div>
           ) : (
             <table className="data-table squad-table">

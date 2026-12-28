@@ -35,9 +35,11 @@ import type {
   TrainingDay,
 } from './game/types';
 import { AppShell } from './components/AppShell';
-import { InboxDrawer } from './components/InboxDrawer';
+import { ControlPanel } from './components/ControlPanel';
+import { PreferencesDialog } from './components/PreferencesDialog';
 import { TitlePage } from './pages/TitlePage';
 import { HomePage } from './pages/HomePage';
+import { MessagesPage } from './pages/MessagesPage';
 import { SquadPage } from './pages/SquadPage';
 import { TacticsPage } from './pages/TacticsPage';
 import { TransfersPage } from './pages/TransfersPage';
@@ -47,6 +49,15 @@ import { SeasonPage } from './pages/SeasonPage';
 import { ClubPage } from './pages/ClubPage';
 import { LicensingPage } from './pages/LicensingPage';
 import { MatchdayPage } from './pages/MatchdayPage';
+import { PAGE_TO_SCREEN, SCREEN_MAP, isAreaId, type ScreenId } from './navigation';
+import {
+  loadPrefs,
+  savePrefs,
+  shortcutFromEvent,
+  type Prefs,
+  type ShortcutActionId,
+  type TilePrefs,
+} from './preferences';
 
 type ToastTone = 'success' | 'error' | 'info';
 interface ToastItem {
@@ -58,23 +69,33 @@ interface ToastItem {
 export default function App() {
   const [savedCareer, setSavedCareer] = useState<Career | null>(() => loadCareer());
   const [career, setCareer] = useState<Career | null>(null);
-  const [screen, setScreen] = useState<'title' | 'app'>('title');
-  const [page, setPage] = useState<PageId>('home');
-  const [inboxOpen, setInboxOpen] = useState(false);
+  const [screen, setScreen] = useState<ScreenId>('portal/overview');
+  const [prefs, setPrefs] = useState<Prefs>(() => loadPrefs());
+  const [prefsOpen, setPrefsOpen] = useState(false);
+  const [prefsTab, setPrefsTab] = useState<'display' | 'shortcuts' | 'bookmarks'>('display');
   const [matchdayIntent, setMatchdayIntent] = useState<'next' | 'last'>('next');
   const [matchLocked, setMatchLocked] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const toastId = useRef(1);
 
   useEffect(() => {
-    if (screen === 'app' && career) {
+    if (career) {
       saveCareer(career);
     }
-  }, [career, screen]);
+  }, [career]);
+
+  useEffect(() => {
+    savePrefs(prefs);
+  }, [prefs]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [page, screen]);
+  }, [screen]);
+
+  // Keep the active screen valid if preferences ever point at an old screen id.
+  useEffect(() => {
+    if (!SCREEN_MAP[screen]) setScreen('portal/overview');
+  }, [screen]);
 
   const notify = useCallback((message: string, tone: ToastTone = 'info') => {
     const id = toastId.current++;
@@ -89,20 +110,16 @@ export default function App() {
     saveCareer(next);
     setSavedCareer(next);
     setCareer(next);
-    setScreen('app');
-    setPage('home');
+    setScreen('portal/overview');
     setMatchdayIntent('next');
-    setInboxOpen(false);
     setMatchLocked(false);
   }, []);
 
   const handleContinue = useCallback(() => {
     if (!savedCareer) return;
     setCareer(savedCareer);
-    setScreen('app');
-    setPage('home');
+    setScreen('portal/overview');
     setMatchdayIntent('next');
-    setInboxOpen(false);
     setMatchLocked(false);
   }, [savedCareer]);
 
@@ -112,27 +129,51 @@ export default function App() {
       setSavedCareer(career);
     }
     setCareer(null);
-    setScreen('title');
-    setPage('home');
-    setInboxOpen(false);
+    setScreen('portal/overview');
     setMatchLocked(false);
     setMatchdayIntent('next');
   }, [career]);
 
   const navigate = useCallback(
-    (next: PageId) => {
-      if (matchLocked && next !== page) return;
+    (next: ScreenId) => {
+      if (matchLocked && next !== screen) return;
+      if (next === screen) return;
       if (next === 'matchday') setMatchdayIntent('next');
-      setPage(next);
+      setScreen(next);
     },
-    [matchLocked, page],
+    [matchLocked, screen],
   );
+
+  const navigatePage = useCallback((page: PageId) => navigate(PAGE_TO_SCREEN[page]), [navigate]);
 
   const openLastMatch = useCallback(() => {
     if (matchLocked) return;
     setMatchdayIntent('last');
-    setPage('matchday');
+    setScreen('matchday');
   }, [matchLocked]);
+
+  const handleToggleBookmark = useCallback((id: ScreenId) => {
+    if (SCREEN_MAP[id].area === 'matchday') return;
+    setPrefs((prev) => ({
+      ...prev,
+      bookmarks: prev.bookmarks.includes(id)
+        ? prev.bookmarks.filter((item) => item !== id)
+        : [...prev.bookmarks, id],
+    }));
+  }, []);
+
+  const handleTileChange = useCallback((tiles: TilePrefs) => {
+    setPrefs((prev) => ({ ...prev, tiles }));
+  }, []);
+
+  const handleReorderBookmarks = useCallback((bookmarks: ScreenId[]) => {
+    setPrefs((prev) => ({ ...prev, bookmarks }));
+  }, []);
+
+  const openPrefs = useCallback((tab: 'display' | 'shortcuts' | 'bookmarks' = 'display') => {
+    setPrefsTab(tab);
+    setPrefsOpen(true);
+  }, []);
 
   const handleComplete = useCallback((report: MatchReport) => {
     setCareer((prev) => (prev ? finishMatchday(prev, report) : prev));
@@ -180,9 +221,10 @@ export default function App() {
     setCareer((prev) => (prev ? setFormation(prev, formationId) : prev));
   }, []);
 
-  const handleAutoPick = useCallback(() => {
+  const handleControlAutoPick = useCallback(() => {
     setCareer((prev) => (prev ? autoPickUserLineup(prev) : prev));
-  }, []);
+    notify('Best XI selected.', 'success');
+  }, [notify]);
 
   const handleSwap = useCallback((slotA: string, slotB: string) => {
     setCareer((prev) => (prev ? swapLineupSlots(prev, slotA, slotB) : prev));
@@ -247,7 +289,37 @@ export default function App() {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  if (screen === 'title' || !career) {
+  // Global keyboard shortcuts. They stay quiet while typing or while Preferences is open.
+  useEffect(() => {
+    if (!career || prefsOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target) {
+        const tag = target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) return;
+      }
+      const key = shortcutFromEvent(event);
+      if (!key) return;
+      const actions = Object.keys(prefs.shortcuts) as ShortcutActionId[];
+      const action = actions.find((id) => prefs.shortcuts[id].toLowerCase() === key.toLowerCase());
+      if (!action) return;
+      if (action === 'preferences') {
+        event.preventDefault();
+        openPrefs('display');
+        return;
+      }
+      if (matchLocked) return;
+      event.preventDefault();
+      if (action === 'messages') navigate('portal/messages');
+      else if (action === 'matchday') navigate('matchday');
+      else if (isAreaId(action)) navigate(prefs.landing[action]);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [career, prefsOpen, prefs.shortcuts, prefs.landing, matchLocked, navigate, openPrefs]);
+
+  if (!career) {
     return <TitlePage savedCareer={savedCareer} onStart={handleStart} onContinue={handleContinue} />;
   }
 
@@ -257,23 +329,44 @@ export default function App() {
     <>
       <AppShell
         career={career}
-        page={page}
+        screen={screen}
         unreadCount={unreadCount}
         matchLocked={matchLocked}
+        prefs={prefs}
         onNavigate={navigate}
-        onOpenInbox={() => setInboxOpen(true)}
         onSaveExit={handleSaveExit}
+        onOpenPrefs={() => openPrefs('display')}
+        onEditBookmarks={() => openPrefs('bookmarks')}
+        onToggleBookmark={handleToggleBookmark}
+        onReorderBookmarks={handleReorderBookmarks}
+        controlPanel={
+          <ControlPanel
+            career={career}
+            screen={screen}
+            unreadCount={unreadCount}
+            onNavigate={navigate}
+            onAutoPick={handleControlAutoPick}
+            onReadAll={handleReadAll}
+          />
+        }
       >
-        {page === 'home' && (
+        {screen === 'portal/overview' && (
           <HomePage
             career={career}
-            onNavigate={navigate}
-            onOpenInbox={() => setInboxOpen(true)}
+            onNavigate={navigatePage}
+            onOpenInbox={() => navigate('portal/messages')}
             onOpenLastMatch={openLastMatch}
+            tiles={prefs.tiles}
+            onTileChange={handleTileChange}
           />
         )}
-        {page === 'squad' && (
+        {screen === 'portal/messages' && (
+          <MessagesPage messages={career.inbox} onRead={handleRead} onNavigate={navigatePage} />
+        )}
+        {(screen === 'squad/first-team' || screen === 'squad/shortlist' || screen === 'squad/expiring') && (
           <SquadPage
+            key={screen}
+            view={screen === 'squad/first-team' ? 'all' : screen === 'squad/shortlist' ? 'shortlist' : 'expiring'}
             career={career}
             onRenew={handleRenew}
             onSell={handleSell}
@@ -282,53 +375,68 @@ export default function App() {
             notify={notify}
           />
         )}
-        {page === 'tactics' && (
+        {(screen === 'tactics/board' || screen === 'tactics/selector') && (
           <TacticsPage
+            view={screen === 'tactics/selector' ? 'selector' : 'board'}
             career={career}
             onFormation={handleFormation}
-            onAutoPick={handleAutoPick}
             onSwap={handleSwap}
             onAssign={handleAssign}
             onInstructions={handleInstructions}
             notify={notify}
           />
         )}
-        {page === 'transfers' && (
+        {(screen === 'recruitment/market' || screen === 'recruitment/shortlist' || screen === 'recruitment/free-agents') && (
           <TransfersPage
+            tab={screen === 'recruitment/market' ? 'market' : screen === 'recruitment/shortlist' ? 'shortlist' : 'agents'}
+            onTabChange={(tab) =>
+              navigate(
+                tab === 'market'
+                  ? 'recruitment/market'
+                  : tab === 'shortlist'
+                    ? 'recruitment/shortlist'
+                    : 'recruitment/free-agents',
+              )
+            }
             career={career}
             onSign={handleSign}
             onToggleShortlist={handleShortlist}
             notify={notify}
           />
         )}
-        {page === 'training' && (
-          <TrainingPage career={career} onUpdateDay={handleUpdateDay} notify={notify} />
-        )}
-        {page === 'scouting' && (
+        {screen === 'recruitment/scouting' && (
           <ScoutingPage career={career} onAssign={handleAssignScout} onRecall={handleRecallScout} notify={notify} />
         )}
-        {page === 'season' && (
+        {(screen === 'training/planner' || screen === 'training/development') && (
+          <TrainingPage
+            view={screen === 'training/development' ? 'development' : 'planner'}
+            career={career}
+            onUpdateDay={handleUpdateDay}
+            notify={notify}
+          />
+        )}
+        {screen === 'club/office' && <ClubPage career={career} onUpgrade={handleUpgrade} notify={notify} />}
+        {screen === 'club/competitions' && (
           <SeasonPage career={career} onStartNextSeason={handleStartNextSeason} notify={notify} />
         )}
-        {page === 'club' && <ClubPage career={career} onUpgrade={handleUpgrade} notify={notify} />}
-        {page === 'licensing' && <LicensingPage />}
-        {page === 'matchday' && (
+        {screen === 'club/licensing' && <LicensingPage />}
+        {screen === 'matchday' && (
           <MatchdayPage
             career={career}
             intent={matchdayIntent}
             onComplete={handleComplete}
             onLock={setMatchLocked}
-            onNavigate={navigate}
+            onNavigate={navigatePage}
           />
         )}
       </AppShell>
 
-      <InboxDrawer
-        open={inboxOpen}
-        messages={career.inbox}
-        onClose={() => setInboxOpen(false)}
-        onRead={handleRead}
-        onReadAll={handleReadAll}
+      <PreferencesDialog
+        open={prefsOpen}
+        prefs={prefs}
+        initialTab={prefsTab}
+        onChange={setPrefs}
+        onClose={() => setPrefsOpen(false)}
       />
 
       <div className="toast-stack" aria-live="polite">

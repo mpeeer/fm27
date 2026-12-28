@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ArrowRightLeft, Check, RotateCcw, Users, Wand2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowRightLeft, Check, RotateCcw, Users } from 'lucide-react';
 import {
   FORMATIONS,
   FORMATION_MAP,
@@ -14,9 +14,9 @@ import type { Career, FormationId, Mentality, PassingStyle, Tactics } from '../g
 import { Avatar, OverallBadge, PosBadge } from '../components/PlayerVisuals';
 
 interface TacticsPageProps {
+  view: 'board' | 'selector';
   career: Career;
   onFormation: (formationId: FormationId) => void;
-  onAutoPick: () => void;
   onSwap: (slotA: string, slotB: string) => void;
   onAssign: (slotId: string, playerId: string) => void;
   onInstructions: (patch: Partial<Pick<Tactics, 'mentality' | 'pressing' | 'tempo' | 'width' | 'passing'>>) => void;
@@ -41,15 +41,21 @@ function levelWord(value: number): string {
 }
 
 export function TacticsPage({
+  view,
   career,
   onFormation,
-  onAutoPick,
   onSwap,
   onAssign,
   onInstructions,
   notify,
 }: TacticsPageProps) {
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
+
+  // Switching between the tactics board and the squad selector starts with a clean selection.
+  useEffect(() => {
+    setSelectedSlot(null);
+  }, [view]);
+
   const formation = FORMATION_MAP[career.tactics.formationId] ?? FORMATIONS[0];
   const club = getClub(career);
   const squad = userPlayers(career);
@@ -101,14 +107,13 @@ export function TacticsPage({
     <>
       <div className="page-head">
         <div>
-          <p className="eyebrow">Tactics board</p>
-          <h1>Shape & style</h1>
-          <p className="page-sub">Pick your XI, set the instructions and watch the projected strength update instantly.</p>
-        </div>
-        <div className="page-head-actions">
-          <button className="btn btn-primary btn-sm" onClick={() => { onAutoPick(); setSelectedSlot(null); notify('Best XI selected.', 'success'); }}>
-            <Wand2 size={16} /> Auto-pick best XI
-          </button>
+          <p className="eyebrow">{view === 'selector' ? 'Tactics · Squad selector' : 'Tactics · Tactics board'}</p>
+          <h1>{view === 'selector' ? 'Squad selector' : 'Shape & style'}</h1>
+          <p className="page-sub">
+            {view === 'selector'
+              ? 'Promote bench players, swap XI roles and see who fits each position best.'
+              : 'Pick your XI, set the instructions and watch the projected strength update instantly.'}
+          </p>
         </div>
       </div>
 
@@ -187,7 +192,9 @@ export function TacticsPage({
             <span><i className="legend-dot legend-misfit" /> Out of position</span>
           </div>
           <p className="pitch-hint">
-            Tap a player on the pitch, then pick a replacement from the squad list. Tap two players on the pitch to swap them.
+            {view === 'selector'
+              ? 'Tap a player on the pitch, then pick a replacement from the role list. Tap two players on the pitch to swap them.'
+              : 'Tap a player on the pitch to open the role list for that slot, then pick a replacement. Tap two players to swap them.'}
           </p>
         </section>
 
@@ -216,6 +223,7 @@ export function TacticsPage({
             </div>
           </section>
 
+          {view === 'board' && !selectedSlotInfo && (
           <section className="panel instructions-panel">
             <div className="panel-head">
               <div>
@@ -280,7 +288,9 @@ export function TacticsPage({
               </div>
             </div>
           </section>
+          )}
 
+          {(view === 'selector' || Boolean(selectedSlotInfo)) && (
           <section className="panel selector-panel">
             <div className="panel-head">
               <div>
@@ -348,6 +358,7 @@ export function TacticsPage({
               </>
             )}
           </section>
+          )}
         </div>
       </div>
     </>
