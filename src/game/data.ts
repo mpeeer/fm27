@@ -1,10 +1,7 @@
 import type {
   AttrKey,
-  ClubBrand,
   Formation,
   FormationId,
-  LeagueId,
-  LeagueInfo,
   Mentality,
   PassingStyle,
   PositionCode,
@@ -14,170 +11,10 @@ import type {
   TrainingIntensity,
 } from './types';
 
-export const TEAM_COUNT = 8;
-export const TOTAL_ROUNDS = 14;
+export * from './clubs';
+
 export const MAX_SQUAD = 25;
 export const MIN_SQUAD_TO_SELL = 15;
-
-export const CLUBS: ClubBrand[] = [
-  {
-    id: 'kingsport',
-    name: 'Kingsport FC',
-    shortName: 'Kingsport',
-    abbr: 'KGS',
-    city: 'Kingsport',
-    nickname: 'The Mariners',
-    founded: 1897,
-    stadium: 'Harbour Park',
-    capacity: 30400,
-    prestige: 4,
-    colors: { primary: '#0c2d48', secondary: '#59c7e8', accent: '#f4c84a' },
-    crest: { shape: 'roundel', pattern: 'waves' },
-    menStrength: 76,
-    womenStrength: 74,
-    bio: 'A port-city institution with a patient board and a crowd that expects brave football.',
-  },
-  {
-    id: 'ashford',
-    name: 'Ashford Athletic',
-    shortName: 'Ashford',
-    abbr: 'ASH',
-    city: 'Ashford',
-    nickname: 'The Forge',
-    founded: 1904,
-    stadium: 'Ironworks Stadium',
-    capacity: 23800,
-    prestige: 4,
-    colors: { primary: '#a61b2b', secondary: '#f3e7d3', accent: '#1d1d1b' },
-    crest: { shape: 'shield', pattern: 'stripes' },
-    menStrength: 74,
-    womenStrength: 73,
-    bio: 'Steel-town grit, a tight old ground and a production line of fearless academy players.',
-  },
-  {
-    id: 'northgate',
-    name: 'Northgate United',
-    shortName: 'Northgate',
-    abbr: 'NGU',
-    city: 'Northgate',
-    nickname: 'The Chancellors',
-    founded: 1888,
-    stadium: 'Northgate Arena',
-    capacity: 34200,
-    prestige: 5,
-    colors: { primary: '#1c1c1e', secondary: '#f4f1e8', accent: '#d4a437' },
-    crest: { shape: 'circle', pattern: 'star' },
-    menStrength: 78,
-    womenStrength: 76,
-    bio: 'The league’s heavyweight. Rich history, deep pockets and a board that tolerates nothing less than silverware.',
-  },
-  {
-    id: 'vale',
-    name: 'Vale Rangers',
-    shortName: 'Vale',
-    abbr: 'VLR',
-    city: 'Vale',
-    nickname: 'The Royals',
-    founded: 1911,
-    stadium: 'Crown Meadow',
-    capacity: 21400,
-    prestige: 4,
-    colors: { primary: '#2346a6', secondary: '#f4c84a', accent: '#ffffff' },
-    crest: { shape: 'diamond', pattern: 'halves' },
-    menStrength: 73,
-    womenStrength: 75,
-    bio: 'A women’s football pioneer with a royal blue kit and a quick, cultured passing game.',
-  },
-  {
-    id: 'eastbrook',
-    name: 'Eastbrook City',
-    shortName: 'Eastbrook',
-    abbr: 'EBC',
-    city: 'Eastbrook',
-    nickname: 'The Current',
-    founded: 1922,
-    stadium: 'Riverside Bowl',
-    capacity: 25600,
-    prestige: 3,
-    colors: { primary: '#0f766e', secondary: '#f6f2e9', accent: '#f59e0b' },
-    crest: { shape: 'banner', pattern: 'chevron' },
-    menStrength: 72,
-    womenStrength: 71,
-    bio: 'A modern, data-led club by the river. The board backs long-term ideas and clever signings.',
-  },
-  {
-    id: 'harrowgate',
-    name: 'Harrowgate Town',
-    shortName: 'Harrowgate',
-    abbr: 'HRG',
-    city: 'Harrowgate',
-    nickname: 'The Larks',
-    founded: 1936,
-    stadium: 'Larkfield',
-    capacity: 17900,
-    prestige: 2,
-    colors: { primary: '#f2c230', secondary: '#242424', accent: '#ffffff' },
-    crest: { shape: 'hex', pattern: 'hoops' },
-    menStrength: 70,
-    womenStrength: 69,
-    bio: 'The league’s smallest budget and loudest away end. Every point feels like a cup final.',
-  },
-  {
-    id: 'calder',
-    name: 'Calder Rovers',
-    shortName: 'Calder',
-    abbr: 'CLR',
-    city: 'Calder',
-    nickname: 'The Colliers',
-    founded: 1908,
-    stadium: 'Calder Pit',
-    capacity: 19500,
-    prestige: 2,
-    colors: { primary: '#e05a2b', secondary: '#16324f', accent: '#f4f1e8' },
-    crest: { shape: 'shield', pattern: 'sash' },
-    menStrength: 71,
-    womenStrength: 70,
-    bio: 'Mining-town passion, a sloping pitch and a scouting network that finds talent everywhere.',
-  },
-  {
-    id: 'westmoor',
-    name: 'Westmoor Albion',
-    shortName: 'Westmoor',
-    abbr: 'WMA',
-    city: 'Westmoor',
-    nickname: 'The Moor',
-    founded: 1919,
-    stadium: 'Westmoor Common',
-    capacity: 22300,
-    prestige: 3,
-    colors: { primary: '#1e5b3a', secondary: '#f1efe6', accent: '#c9a646' },
-    crest: { shape: 'banner', pattern: 'cross' },
-    menStrength: 72,
-    womenStrength: 72,
-    bio: 'Community-owned and fiercely local. A balanced squad that is greater than the sum of its parts.',
-  },
-];
-
-export const CLUB_MAP: Record<string, ClubBrand> = Object.fromEntries(CLUBS.map((c) => [c.id, c]));
-
-export const LEAGUES: Record<LeagueId, LeagueInfo> = {
-  men: {
-    id: 'men',
-    name: "Meridian Men's League",
-    shortName: "Men's League",
-    tagline: 'Eight clubs. Fourteen matchdays. One crown.',
-    teamSuffix: '',
-  },
-  women: {
-    id: 'women',
-    name: "Meridian Women's League",
-    shortName: "Women's League",
-    tagline: 'The fastest-growing league in the game, with its own stars and stories.',
-    teamSuffix: ' Women',
-  },
-};
-
-export const LEAGUE_IDS: LeagueId[] = ['men', 'women'];
 
 export const FORMATION_IDS: FormationId[] = ['4-3-3', '4-2-3-1', '3-5-2', '4-4-2', '5-3-2'];
 
@@ -370,7 +207,7 @@ export const SCOUT_REGIONS: ScoutRegion[] = [
     cost: 90000,
     duration: 3,
     description: 'Honest, tactically rounded players from the domestic pyramid.',
-    nationalities: ['Albion', 'Caledonia', 'Hibernia', 'Cymru'],
+    nationalities: ['England', 'Scotland', 'Wales', 'Republic of Ireland', 'Northern Ireland'],
   },
   {
     id: 'iberia',
@@ -378,7 +215,7 @@ export const SCOUT_REGIONS: ScoutRegion[] = [
     cost: 150000,
     duration: 4,
     description: 'Technically gifted creators with a high ceiling.',
-    nationalities: ['Espéria', 'Lusitania', 'Andoria', 'Castellón', 'Veraguas'],
+    nationalities: ['Spain', 'Portugal', 'Brazil', 'Argentina', 'Uruguay', 'Colombia', 'Mexico', 'Ecuador'],
   },
   {
     id: 'nordics',
@@ -386,7 +223,7 @@ export const SCOUT_REGIONS: ScoutRegion[] = [
     cost: 110000,
     duration: 4,
     description: 'Athletic, disciplined and strong in one-v-one duels.',
-    nationalities: ['Nordland', 'Svealand', 'Jutland', 'Baltica', 'Suomi'],
+    nationalities: ['Sweden', 'Norway', 'Denmark', 'Finland', 'Iceland', 'Estonia', 'Latvia', 'Lithuania'],
   },
   {
     id: 'westafrica',
@@ -394,7 +231,7 @@ export const SCOUT_REGIONS: ScoutRegion[] = [
     cost: 135000,
     duration: 4,
     description: 'Explosive athletes and fearless dribblers.',
-    nationalities: ['Senegal', 'Nigeria', 'Ghana', 'Mali', 'Ivoria'],
+    nationalities: ['Senegal', 'Nigeria', 'Ghana', 'Mali', 'Ivory Coast', 'Cameroon', 'Guinea', 'Burkina Faso', 'Democratic Republic of the Congo'],
   },
   {
     id: 'balkans',
@@ -402,7 +239,7 @@ export const SCOUT_REGIONS: ScoutRegion[] = [
     cost: 125000,
     duration: 4,
     description: 'Tactically sharp midfielders and complete defenders.',
-    nationalities: ['Drava', 'Morava', 'Carpathia', 'Vistula', 'Danubia'],
+    nationalities: ['Croatia', 'Serbia', 'Poland', 'Czech Republic', 'Hungary', 'Romania', 'Slovenia', 'Ukraine', 'Austria', 'Switzerland'],
   },
 ];
 
@@ -413,9 +250,12 @@ export const SCOUTS: Scout[] = [
 ];
 
 export const NATIONALITIES = [
-  'Albion', 'Caledonia', 'Hibernia', 'Cymru', 'Espéria', 'Lusitania', 'Nordland', 'Svealand',
-  'Jutland', 'Baltica', 'Senegal', 'Nigeria', 'Ghana', 'Mali', 'Ivoria', 'Drava', 'Morava',
-  'Carpathia', 'Vistula', 'Danubia', 'Andoria', 'Castellón', 'Veraguas', 'Suomi',
+  'England', 'Scotland', 'Wales', 'Republic of Ireland', 'Northern Ireland',
+  'Spain', 'Portugal', 'Brazil', 'Argentina', 'Uruguay', 'Colombia', 'Mexico', 'Ecuador', 'Paraguay', 'Chile',
+  'Sweden', 'Norway', 'Denmark', 'Finland', 'Iceland', 'Estonia', 'Latvia', 'Lithuania',
+  'Senegal', 'Nigeria', 'Ghana', 'Mali', 'Ivory Coast', 'Cameroon', 'Guinea', 'Burkina Faso', 'Democratic Republic of the Congo', 'Morocco', 'Algeria', 'Egypt',
+  'Croatia', 'Serbia', 'Poland', 'Czech Republic', 'Hungary', 'Romania', 'Slovenia', 'Ukraine', 'Austria', 'Switzerland',
+  'France', 'Germany', 'Italy', 'Belgium', 'Netherlands', 'Greece', 'Turkey', 'Japan', 'South Korea', 'United States', 'Canada', 'Australia', 'Jamaica',
 ];
 
 export const MEN_FIRST_NAMES = [

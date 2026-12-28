@@ -14,7 +14,7 @@ import {
   Star,
   X,
 } from 'lucide-react';
-import { CLUB_MAP, LEAGUES, TOTAL_ROUNDS } from '../game/data';
+import { CLUB_MAP, LEAGUES, totalRoundsFor } from '../game/data';
 import { currentDateIso } from '../game/career';
 import { formatDateLong, initials, moneyShort } from '../game/format';
 import { teamName } from '../game/player';
@@ -124,7 +124,7 @@ export function AppShell({
   const dateLabel = formatDateLong(currentDateIso(career));
   const roundLabel = career.seasonComplete
     ? 'Season complete'
-    : `Matchday ${Math.min(career.round + 1, TOTAL_ROUNDS)} of ${TOTAL_ROUNDS}`;
+    : `Matchday ${Math.min(career.round + 1, totalRoundsFor(career.leagueId))} of ${totalRoundsFor(career.leagueId)}`;
   const activeArea = areaOf(screen);
   const isMatchday = activeArea === 'matchday';
   const currentScreens: ScreenDef[] = activeArea === 'matchday' ? [SCREEN_MAP.matchday] : AREA_SCREENS[activeArea];

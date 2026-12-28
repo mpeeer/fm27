@@ -1,6 +1,6 @@
 import {
+  ALL_CLUBS,
   CLUB_MAP,
-  CLUBS,
   FORMATIONS,
   FORMATION_MAP,
   INTENSITY_WEIGHT,
@@ -9,11 +9,12 @@ import {
   MAX_SQUAD,
   SCOUT_REGIONS,
   SCOUTS,
-  TEAM_COUNT,
-  TOTAL_ROUNDS,
   TRAINING_DAYS,
   TRAINING_FOCUSES,
+  clubsForLeague,
   groupForPosition,
+  teamCountFor,
+  totalRoundsFor,
 } from './data';
 import {
   addDaysIso,
@@ -73,7 +74,7 @@ import type {
 } from './types';
 
 export const SAVE_KEY = 'football27-career-v1';
-export const CAREER_VERSION = 1;
+export const CAREER_VERSION = 2;
 
 function round1(n: number): number {
   return Math.round(n * 10) / 10;
@@ -91,10 +92,8 @@ export function clubIdOfTeam(teamId: string): string {
   return teamId.split('__')[0];
 }
 
-export function teamStrengthFor(clubId: string, leagueId: LeagueId): number {
-  const club = CLUB_MAP[clubId];
-  if (!club) return 70;
-  return leagueId === 'women' ? club.womenStrength : club.menStrength;
+export function teamStrengthFor(clubId: string): number {
+  return CLUB_MAP[clubId]?.strength ?? 70;
 }
 
 export function userPlayers(career: Career): Player[] {
@@ -103,8 +102,8 @@ export function userPlayers(career: Career): Player[] {
 
 export function userLeagues(): Record<LeagueId, string[]> {
   return {
-    men: CLUBS.map((c) => teamIdFor(c.id, 'men')),
-    women: CLUBS.map((c) => teamIdFor(c.id, 'women')),
+    men: clubsForLeague('men').map((c) => teamIdFor(c.id, 'men')),
+    women: clubsForLeague('women').map((c) => teamIdFor(c.id, 'women')),
   };
 }
 
@@ -117,7 +116,7 @@ export function roundDateIso(career: Career, round: number): string {
 }
 
 export function leagueTeamIds(leagueId: LeagueId): string[] {
-  return CLUBS.map((c) => teamIdFor(c.id, leagueId));
+  return clubsForLeague(leagueId).map((c) => teamIdFor(c.id, leagueId));
 }
 
 function shuffle<T>(list: T[], rng: RNG): T[] {
@@ -199,12 +198,18 @@ function addMessage(career: Career, type: MessageType, title: string, body: stri
 function recomputeBoardTarget(career: Career, teamId: string): { targetPosition: number; targetPoints: number } {
   const leagueId = leagueOfTeam(teamId);
   const ids = leagueTeamIds(leagueId);
+  const teamCount = ids.length;
+  const totalRounds = totalRoundsFor(leagueId);
   const ranked = ids
     .map((id) => ({ id, power: profileForTeam(career, id).overall }))
     .sort((a, b) => b.power - a.power || a.id.localeCompare(b.id));
   const rank = Math.max(1, ranked.findIndex((r) => r.id === teamId) + 1);
-  const targetPoints = Math.max(10, Math.round(TOTAL_ROUNDS * (1.92 - (rank - 1) * 0.135)));
-  return { targetPosition: rank, targetPoints };
+  // Bottom clubs are asked to stay clear of the bottom three places rather than to finish last.
+  const targetPosition = Math.min(rank, Math.max(1, teamCount - 3));
+  // Expected points per game falls in a straight line from title pace to survival pace.
+  const ppg = 2.05 - ((targetPosition - 1) / Math.max(1, teamCount - 1)) * 1.2;
+  const targetPoints = Math.max(10, Math.round(totalRounds * ppg));
+  return { targetPosition, targetPoints };
 }
 
 function makeInitialFreeAgents(
@@ -239,7 +244,7 @@ export function createCareer(input: {
   leagueId: LeagueId;
   managerName: string;
 }): Career {
-  const club = CLUB_MAP[input.clubId] ?? CLUBS[0];
+  const club = CLUB_MAP[input.clubId] ?? ALL_CLUBS[0];
   const leagueId = input.leagueId;
   const managerName = input.managerName.trim() || 'Jamie Hale';
   const seed = (Date.now() ^ hashString(`${club.id}-${leagueId}-${managerName}`) ^ Math.floor(Math.random() * 1e9)) >>> 0;
@@ -247,8 +252,8 @@ export function createCareer(input: {
   const usedNames = new Set<string>();
   const players: Record<string, Player> = {};
   for (const lg of LEAGUE_IDS) {
-    for (const c of CLUBS) {
-      const strength = teamStrengthFor(c.id, lg);
+    for (const c of clubsForLeague(lg)) {
+      const strength = teamStrengthFor(c.id);
       const squad = generateSquad(c.id, lg, strength, rng, usedNames, `${lg}-${c.id}`);
       for (const p of squad) players[p.id] = p;
     }
@@ -302,7 +307,7 @@ export function createCareer(input: {
     assignments: {},
     finances: {
       balance: 3_000_000 + club.prestige * 2_500_000,
-      transferBudget: 5_000_000 + club.prestige * 3_500_000 + teamStrengthFor(club.id, leagueId) * 50_000,
+      transferBudget: 5_000_000 + club.prestige * 3_500_000 + teamStrengthFor(club.id) * 50_000,
       wageBudget: roundTo(startingWages * 1.18, 10_000),
       seasonIncome: 0,
       seasonExpenses: 0,
@@ -348,13 +353,13 @@ export function createCareer(input: {
     base,
     'board',
     'Your season targets',
-    `The board has set two clear targets for the ${base.seasonYear}/${String(base.seasonYear + 1).slice(2)} season:\n\n• League finish: ${ordinal(base.board.targetPosition)} place or higher.\n• Points: at least ${base.board.targetPoints} from ${TOTAL_ROUNDS} matchdays.\n\nWe back you in the market with a ${moneyShort(base.finances.transferBudget)} transfer budget and a ${moneyShort(base.finances.wageBudget)} weekly wage budget. Keep the wage bill under control and give the supporters a team to believe in.`,
+    `The board has set two clear targets for the ${base.seasonYear}/${String(base.seasonYear + 1).slice(2)} season:\n\n• League finish: ${ordinal(base.board.targetPosition)} place or higher.\n• Points: at least ${base.board.targetPoints} from ${totalRoundsFor(leagueId)} matchdays.\n\nWe back you in the market with a ${moneyShort(base.finances.transferBudget)} transfer budget and a ${moneyShort(base.finances.wageBudget)} weekly wage budget. Keep the wage bill under control and give the supporters a team to believe in.`,
   );
   addMessage(
     base,
     'club',
-    'Your licence pack is ready',
-    `Every competition, club, crest and player in Football 27 is original to this game. No real-world league, club, player, kit or broadcaster is used.\n\nThe Licensing screen in the Club menu holds the full register: league and club identities, the method behind every crest and player name, and the open-source notices for the software that powers the game.`,
+    'Your club pack is ready',
+    `Football 27 uses real Premier League and Women's Super League clubs and real player names. Squads are based on the 2026/27 line-ups and carried into the game's fictional 2027/28 season; ratings, wages and development are the game's own estimates.\n\nEvery crest in the game is original artwork drawn in code, not an official club badge. Football 27 is independent and not affiliated with any league, club or player.\n\nThe Licensing screen in the Club menu holds the full register, the data notes and the open-source notices for the software that powers the game.`,
   );
   base.updatedAt = Date.now();
   return base;
@@ -391,7 +396,7 @@ export function clearSavedCareer(): void {
 }
 
 export function getClub(career: Career) {
-  return CLUB_MAP[career.clubId] ?? CLUBS[0];
+  return CLUB_MAP[career.clubId] ?? ALL_CLUBS[0];
 }
 
 export function getStandings(career: Career, leagueId: LeagueId): StandingRow[] {
@@ -465,7 +470,7 @@ export function getResultForFixture(career: Career, fixtureId: string) {
 }
 
 export function getUserFixture(career: Career, round = career.round): Fixture | null {
-  if (round < 0 || round >= TOTAL_ROUNDS) return null;
+  if (round < 0 || round >= totalRoundsFor(career.leagueId)) return null;
   return career.fixtures[career.leagueId][round]?.find(
     (f) => f.homeTeamId === career.userTeamId || f.awayTeamId === career.userTeamId,
   ) ?? null;
@@ -574,7 +579,7 @@ export function facilityUpgradeCost(level: number): number {
   return 1_600_000 * level;
 }
 
-export function effectiveCapacity(club = CLUBS[0], facilities?: Facilities): number {
+export function effectiveCapacity(club = ALL_CLUBS[0], facilities?: Facilities): number {
   const level = facilities?.stadium ?? 3;
   return Math.round(club.capacity * (1 + (level - 3) * 0.06));
 }
@@ -1079,7 +1084,9 @@ function completeSeason(career: Career): void {
     verdict = 'The board expected a stronger finish and has recorded its disappointment.';
   }
   career.board.confidence = clamp(Math.round(career.board.confidence + boardDelta), 15, 98);
-  const prize = 1_000_000 + (TEAM_COUNT - userPos) * 1_000_000;
+  const teamCount = teamCountFor(career.leagueId);
+  // Prize money runs from 16M for the title to 1M for last place, whatever the league size.
+  const prize = roundTo(1_000_000 + ((teamCount - userPos) / Math.max(1, teamCount - 1)) * 15_000_000, 250_000);
   career.finances.balance += prize;
   career.finances.transferBudget += prize;
   career.finances.seasonIncome += prize;
@@ -1195,15 +1202,29 @@ export function finishMatchday(input: Career, reportInput: MatchReport): Career 
     .slice(0, 2)
     .map((r) => `${teamShortName(r.homeTeamId)} ${r.homeGoals}–${r.awayGoals} ${teamShortName(r.awayTeamId)}`)
     .join('\n');
+  const otherLeagueDone = round >= (c.fixtures[otherLeagueId]?.length ?? 0);
   addMessage(
     c,
     'match',
     `Matchday ${round + 1} round-up`,
-    `Elsewhere in the ${LEAGUES[c.leagueId].shortName}:\n${elsewhere || 'No other fixtures.'}\n\nIn the ${LEAGUES[otherLeagueId].shortName}:\n${otherTop || 'No other fixtures.'}`,
+    `Elsewhere in the ${LEAGUES[c.leagueId].shortName}:\n${elsewhere || 'No other fixtures.'}\n\nIn the ${LEAGUES[otherLeagueId].shortName}:\n${otherTop || (otherLeagueDone ? 'The season is complete. Final table on the Season page.' : 'No other fixtures.')}`,
   );
 
   c.round = round + 1;
-  if (c.round >= TOTAL_ROUNDS) {
+  if (c.round >= totalRoundsFor(c.leagueId)) {
+    // The two divisions have different sizes (20 and 14 clubs). Finish the other
+    // division's remaining fixtures so its table is complete when the season ends.
+    const played = new Set(c.results.map((r) => r.fixtureId));
+    for (const leagueId of LEAGUE_IDS) {
+      if (leagueId === c.leagueId) continue;
+      for (let r = c.round; r < c.fixtures[leagueId].length; r += 1) {
+        for (const fixture of c.fixtures[leagueId][r] ?? []) {
+          if (played.has(fixture.id)) continue;
+          played.add(fixture.id);
+          c.results.push(simulateAiFixture(c, fixture));
+        }
+      }
+    }
     completeSeason(c);
   }
   c.updatedAt = Date.now();
@@ -1259,8 +1280,8 @@ export function startNextSeason(input: Career): Career {
   }
 
   // Refill AI squads so every club can field a full matchday squad.
-  const clubOrder = shuffle(CLUBS.map((x) => x.id), rng);
   for (const leagueId of LEAGUE_IDS) {
+    const clubOrder = shuffle(clubsForLeague(leagueId).map((x) => x.id), rng);
     for (const clubId of clubOrder) {
       const tid = teamIdFor(clubId, leagueId);
       if (tid === c.userTeamId) continue;
@@ -1272,7 +1293,7 @@ export function startNextSeason(input: Career): Career {
         const position = pickOne(rng, ['GK', 'CB', 'RB', 'LB', 'DM', 'CM', 'AM', 'RW', 'LW', 'ST'] as PositionCode[]);
         let number = 30;
         while (usedNumbers.has(number)) number += 1;
-        const target = clamp(Math.round(teamStrengthFor(clubId, leagueId) - 5 + rng() * 4), 52, 86);
+        const target = clamp(Math.round(teamStrengthFor(clubId) - 5 + rng() * 4), 52, 86);
         const age = randInt(rng, 18, 22);
         const np = makePlayer({
           id: `refill-${leagueId}-${clubId}-${c.season}-${guard}-${Math.floor(rng() * 9999)}`,
@@ -1299,7 +1320,7 @@ export function startNextSeason(input: Career): Career {
   const grads: Player[] = [];
   const avgOvr = userSquadNow.length
     ? userSquadNow.reduce((s, p) => s + playerOverall(p), 0) / userSquadNow.length
-    : teamStrengthFor(c.clubId, c.leagueId);
+    : teamStrengthFor(c.clubId);
   for (let i = 0; i < gradsToAdd; i += 1) {
     const counts: Record<'GK' | 'DEF' | 'MID' | 'ATT', number> = { GK: 0, DEF: 0, MID: 0, ATT: 0 };
     for (const p of userPlayers(c)) counts[groupForPosition(p.position)] += 1;

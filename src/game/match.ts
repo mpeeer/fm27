@@ -1,6 +1,6 @@
 import {
+  ALL_CLUBS,
   CLUB_MAP,
-  CLUBS,
   FORMATION_IDS,
   FORMATION_MAP,
   FORMATIONS,
@@ -179,12 +179,12 @@ export function computeProfile(
 }
 
 export function getAiFormation(clubId: string): FormationId {
-  const index = Math.max(0, CLUBS.findIndex((c) => c.id === clubId));
+  const index = Math.max(0, ALL_CLUBS.findIndex((c) => c.id === clubId));
   return FORMATION_IDS[index % FORMATION_IDS.length];
 }
 
 export function aiTacticFor(clubId: string): ProfileInput {
-  const index = Math.max(0, CLUBS.findIndex((c) => c.id === clubId));
+  const index = Math.max(0, ALL_CLUBS.findIndex((c) => c.id === clubId));
   return {
     mentality: index === 0 || index === 2 ? 'Attacking' : index === 5 || index === 6 ? 'Defensive' : 'Balanced',
     pressing: 52 + (index % 3) * 3,

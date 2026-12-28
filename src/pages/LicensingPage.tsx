@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { ArrowLeft, BadgeCheck, Box, Code2, FileCheck2, Info, Scale, ShieldCheck } from 'lucide-react';
-import { CLUBS, LEAGUES, LEAGUE_IDS } from '../game/data';
+import { CLUBS_BY_LEAGUE, LEAGUES, LEAGUE_IDS } from '../game/data';
 import { Crest } from '../components/Crest';
 
 type LicenceTab = 'register' | 'software' | 'charter';
 
-const REAL_WORLD_MARKS = 0;
+const OFFICIAL_LOGOS = 0;
+const TOTAL_CLUBS = LEAGUE_IDS.reduce((count, id) => count + CLUBS_BY_LEAGUE[id].length, 0);
 
 const SOFTWARE_NOTICES = [
   { name: 'React 19', use: 'Interface library', licence: 'MIT', note: 'Copyright Meta Platforms, Inc. and affiliates.' },
@@ -40,36 +41,36 @@ export function LicensingPage({ standalone = false, onBack }: LicensingPageProps
       <div className="page-head">
         <div>
           <p className="eyebrow"><Scale size={15} /> Licensing hub</p>
-          <h1>Every mark, cleared for play.</h1>
+          <h1>Real names. Original artwork.</h1>
           <p className="page-sub">
-            Football 27 is built on an original football universe. This register lists what the game uses, how it was
-            made and why no real-world licence is required.
+            Football 27 uses real Premier League and Women’s Super League clubs and real player names, with original
+            crests drawn in code. This register lists what the game uses, how it was made and what it does not claim.
           </p>
         </div>
         <div className="licence-stamp">
           <BadgeCheck size={26} />
           <div>
-            <strong>Original universe</strong>
-            <span>Cleared for play · 2027/28</span>
+            <strong>Independent project</strong>
+            <span>Unlicensed · unaffiliated · 2027/28</span>
           </div>
         </div>
       </div>
 
       <div className="licence-summary">
         <div className="licence-summary-item">
-          <span>Original clubs</span>
-          <strong>{CLUBS.length}</strong>
-          <small>Names, crests, kits and stadiums</small>
+          <span>Clubs in the game</span>
+          <strong>{TOTAL_CLUBS}</strong>
+          <small>{CLUBS_BY_LEAGUE.men.length} Premier League · {CLUBS_BY_LEAGUE.women.length} Women’s Super League</small>
         </div>
         <div className="licence-summary-item">
-          <span>Original leagues</span>
+          <span>Leagues</span>
           <strong>{LEAGUE_IDS.length}</strong>
-          <small>Men’s and women’s divisions</small>
+          <small>Premier League and Women’s Super League</small>
         </div>
         <div className="licence-summary-item">
-          <span>Real-world marks used</span>
-          <strong>{REAL_WORLD_MARKS}</strong>
-          <small>No third-party football IP</small>
+          <span>Official badges or logos used</span>
+          <strong>{OFFICIAL_LOGOS}</strong>
+          <small>Every crest is original artwork</small>
         </div>
         <div className="licence-summary-item">
           <span>Open-source notices</span>
@@ -95,10 +96,13 @@ export function LicensingPage({ standalone = false, onBack }: LicensingPageProps
           <div className="panel">
             <div className="panel-head">
               <div>
-                <h2>Competition marks</h2>
-                <p className="panel-sub">Each competition name, format and trophy identity is original to Football 27.</p>
+                <h2>Competition register</h2>
+                <p className="panel-sub">
+                  Competition names are real and used for identification only. No official logos, typefaces, trophies or
+                  broadcast graphics are included.
+                </p>
               </div>
-              <span className="tag tag-cleared"><BadgeCheck size={13} /> {LEAGUE_IDS.length} cleared</span>
+              <span className="tag tag-cleared"><BadgeCheck size={13} /> {LEAGUE_IDS.length} real names</span>
             </div>
             <div className="league-register-grid">
               {LEAGUE_IDS.map((id) => {
@@ -107,48 +111,66 @@ export function LicensingPage({ standalone = false, onBack }: LicensingPageProps
                   <div className="register-card register-league" key={id}>
                     <div className="register-league-mark">{id === 'men' ? 'M' : 'W'}</div>
                     <div className="register-card-body">
-                      <span className="cert-id">Cert. FM27-LG-{id.toUpperCase()}</span>
+                      <span className="cert-id">Ref. FM27-LG-{id.toUpperCase()}</span>
                       <h3>{league.name}</h3>
                       <p>{league.tagline}</p>
-                      <span className="register-scope">Scope: competition name, format, branding and honours</span>
+                      <span className="register-scope">Scope: real competition name · no official branding</span>
                     </div>
-                    <span className="cleared-pill">Cleared</span>
+                    <span className="cleared-pill">Real name</span>
                   </div>
                 );
               })}
             </div>
           </div>
 
-          <div className="panel">
-            <div className="panel-head">
-              <div>
-                <h2>Club identity register</h2>
-                <p className="panel-sub">Every crest is drawn from original vector geometry in this project. Each club fields a men’s and a women’s side.</p>
-              </div>
-              <span className="tag tag-cleared"><BadgeCheck size={13} /> {CLUBS.length} cleared</span>
-            </div>
-            <div className="club-register-grid">
-              {CLUBS.map((club) => (
-                <div className="register-card" key={club.id}>
-                  <div className="register-crest">
-                    <Crest club={club} size={44} />
+          {LEAGUE_IDS.map((id) => {
+            const league = LEAGUES[id];
+            const clubs = CLUBS_BY_LEAGUE[id];
+            return (
+              <div className="panel" key={id}>
+                <div className="panel-head">
+                  <div>
+                    <h2>{league.name} clubs</h2>
+                    <p className="panel-sub">
+                      {id === 'men'
+                        ? `The ${clubs.length} Premier League clubs of 2026/27. Club names, nicknames, home grounds and colours are real.`
+                        : `The ${clubs.length} Women’s Super League clubs of 2026/27. Club names, nicknames, home grounds and colours are real.`}{' '}
+                      Every crest is an original vector drawing made for this project, not an official badge.
+                    </p>
                   </div>
-                  <div className="register-card-body">
-                    <span className="cert-id">Cert. FM27-CLB-{club.abbr}</span>
-                    <h3>{club.name}</h3>
-                    <p>{club.nickname} · {club.city} · {club.stadium}</p>
-                    <span className="register-scope">
-                      Scope: name, nickname, crest, colours, home ground
-                    </span>
-                  </div>
-                  <span className="cleared-pill">Cleared</span>
+                  <span className="tag tag-cleared"><BadgeCheck size={13} /> {clubs.length} clubs</span>
                 </div>
-              ))}
-            </div>
+                <div className="club-register-grid">
+                  {clubs.map((club) => (
+                    <div className="register-card" key={club.id}>
+                      <div className="register-crest">
+                        <Crest club={club} size={44} />
+                      </div>
+                      <div className="register-card-body">
+                        <span className="cert-id">Ref. FM27-CLB-{club.id.toUpperCase()}</span>
+                        <h3>{club.name}</h3>
+                        <p>{club.nickname} · {club.city} · {club.stadium}</p>
+                        <span className="register-scope">
+                          Scope: real club name · original crest artwork
+                        </span>
+                      </div>
+                      <span className="cleared-pill">Original crest</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+
+          <div className="panel">
             <p className="licence-fineprint">
-              All eight clubs, their nicknames, stadiums, histories and squads are fictional. Any resemblance to a real
-              club or person is coincidental. Names, kits and crests may be reused freely in fan content made with
-              Football 27.
+              Club names, nicknames, home grounds, colours and player names are real and are used for identification
+              only. Football 27 is not affiliated with, sponsored by or endorsed by the Premier League, the Women’s
+              Super League, any club, player, league or data provider. All crests are original vector drawings made for
+              this project and are not copies of official badges. Squads start from public 2026/27 first-team lists and
+              are carried into a fictional 2027/28 season; ratings, wages, contracts, potential and development are game
+              data, not official statistics. Initial free agents, academy graduates, scouting prospects and annual
+              squad refills are generated players.
             </p>
           </div>
         </div>
@@ -221,29 +243,31 @@ export function LicensingPage({ standalone = false, onBack }: LicensingPageProps
           <div className="charter-grid">
             <article className="charter-card">
               <span className="charter-icon"><ShieldCheck size={22} /></span>
-              <h2>100% original football world</h2>
+              <h2>Real clubs, real competitions</h2>
               <p>
-                Every league, club, stadium, player, crest and kit in Football 27 is created for this project. No real
-                competition, club, player, manager, sponsor, kit maker or broadcaster is represented in the game data.
+                Football 27 names {TOTAL_CLUBS} real clubs: the {CLUBS_BY_LEAGUE.men.length} Premier League clubs and the{' '}
+                {CLUBS_BY_LEAGUE.women.length} Women’s Super League clubs of 2026/27. Competition names, club names, nicknames, home grounds and colours are facts used for
+                identification. No official badge, logo, trophy, typeface or broadcaster graphic is included.
               </p>
             </article>
             <article className="charter-card">
               <span className="charter-icon"><FileCheck2 size={22} /></span>
-              <h2>How player identities are made</h2>
+              <h2>Real player names, game ratings</h2>
               <p>
-                Players are generated from original first- and last-name pools, then given ratings, traits, ages and
-                contracts by the game’s own development model. Names are checked for duplicates. No real footballer is
-                referenced, licensed or simulated.
+                First-team squads start from public 2026/27 squad lists, with real names, shirt numbers, ages and
+                nationalities. Overall ratings, attributes, wages, contracts, morale and development are set by the
+                game’s own model for a fictional 2027/28 season. Initial free agents, academy graduates, scouting
+                prospects and annual squad refills are generated players.
               </p>
             </article>
             <article className="charter-card">
               <span className="charter-icon"><Code2 size={22} /></span>
-              <h2>How crests and kits are made</h2>
+              <h2>Original crests, kits and code</h2>
               <p>
                 Crests are drawn live with code from six geometric badge shapes and eight field patterns, then coloured
-                from each club’s own palette. No third-party logo files, photographs or badges are embedded. The only
-                bundled typefaces are Barlow Condensed and Manrope, used under the SIL Open Font License and listed in
-                the open-source notices.
+                from each club’s own palette. They are original artwork, not official badges. No third-party logo files,
+                photographs or badges are embedded. The only bundled typefaces are Barlow Condensed and Manrope, used
+                under the SIL Open Font License and listed in the open-source notices.
               </p>
             </article>
             <article className="charter-card">
@@ -262,15 +286,15 @@ export function LicensingPage({ standalone = false, onBack }: LicensingPageProps
               <h2>Independence statement</h2>
               <p>
                 Football 27 is an independent, unaffiliated project. It is not connected to, sponsored by or endorsed
-                by any real football governing body, league, club, video game publisher or sports data provider. No
-                real-world licence is claimed because no real-world football property is used.
+                by the Premier League, the Women’s Super League, the Football Association, any club, player, manager,
+                sponsor, broadcaster, data provider or game publisher. Club and player names are used for identification
+                only, and no official branding is claimed or implied.
               </p>
             </div>
           </div>
           <div className="charter-callout">
-            <strong>In plain terms:</strong> every club, badge, player and trophy in the game is fictional and created
-            for Football 27. The only third-party licences are the open-source tools and typefaces listed in the
-            open-source notices.
+            <strong>In plain terms:</strong> real club and player names, original badges and artwork, and game ratings
+            that are our own estimates. Football 27 is not an official licensed football product.
           </div>
         </div>
       )}

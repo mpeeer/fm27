@@ -15,7 +15,7 @@ import {
   HALF_TIME_TALKS,
   LEAGUES,
   PRE_MATCH_TALKS,
-  TOTAL_ROUNDS,
+  totalRoundsFor,
   type HalfTimeTalkId,
   type PreMatchTalkId,
 } from '../game/data';
@@ -169,7 +169,7 @@ export function MatchdayPage({ career, intent, onComplete, onLock, onNavigate }:
           <div>
             <p className="eyebrow">Matchday</p>
             <h1>The league season is complete</h1>
-            <p className="page-sub">All {TOTAL_ROUNDS} matchdays are finished. Review the table and start the next campaign.</p>
+            <p className="page-sub">All {totalRoundsFor(career.leagueId)} matchdays are finished. Review the table and start the next campaign.</p>
           </div>
         </div>
         <section className="panel season-done-card">
@@ -268,7 +268,7 @@ function MatchPreview({
     <>
       <div className="page-head">
         <div>
-          <p className="eyebrow">Matchday {fixture.round + 1} of {TOTAL_ROUNDS}</p>
+          <p className="eyebrow">Matchday {fixture.round + 1} of {totalRoundsFor(career.leagueId)}</p>
           <h1>{isHome ? 'vs' : 'at'} {teamName(oppId)}</h1>
           <p className="page-sub">{formatDateLong(date)} · {venue} · {league.name}</p>
         </div>
