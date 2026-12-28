@@ -1,7 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
-  ArrowLeftRight,
   Check,
   Handshake,
   Search,
@@ -33,14 +32,15 @@ interface Negotiation {
 }
 
 interface TransfersPageProps {
+  tab: TransferTab;
+  onTabChange: (tab: TransferTab) => void;
   career: Career;
   onSign: (playerId: string, fee: number, years: number, source: 'market' | 'freeAgent') => EngineResult;
   onToggleShortlist: (playerId: string) => void;
   notify: (message: string, tone?: 'success' | 'error' | 'info') => void;
 }
 
-export function TransfersPage({ career, onSign, onToggleShortlist, notify }: TransfersPageProps) {
-  const [tab, setTab] = useState<TransferTab>('market');
+export function TransfersPage({ tab, onTabChange, career, onSign, onToggleShortlist, notify }: TransfersPageProps) {
   const [query, setQuery] = useState('');
   const [posFilter, setPosFilter] = useState<PosFilter>('ALL');
   const [sortKey, setSortKey] = useState<SortKey>('rating');
@@ -109,14 +109,38 @@ export function TransfersPage({ career, onSign, onToggleShortlist, notify }: Tra
   const sliderMin = selected ? Math.max(50000, roundTo(asking * 0.75, 50000)) : 0;
   const sliderMax = selected ? Math.max(sliderMin + 50000, roundTo(asking * 1.2, 50000)) : 0;
 
-  const changeTab = (next: TransferTab) => {
-    setTab(next);
+  // The secondary navigation owns the active list. Reset the deal desk and filters when it changes.
+  useEffect(() => {
     setSelectedId(null);
     setNegotiation(null);
     setError('');
     setQuery('');
     setPosFilter('ALL');
+  }, [tab]);
+
+  const changeTab = (next: TransferTab) => {
+    if (next === tab) return;
+    onTabChange(next);
   };
+
+  const headCopy =
+    tab === 'shortlist'
+      ? {
+          eyebrow: 'Recruitment · Shortlist',
+          title: 'Transfer shortlist',
+          sub: `Players you are tracking from the market, your squad and scout reports · ${shortlistPlayers.length} tracked.`,
+        }
+      : tab === 'agents'
+        ? {
+            eyebrow: 'Recruitment · Free agents',
+            title: 'Free agents',
+            sub: 'Offer contracts to unattached players and scouted prospects without paying a transfer fee.',
+          }
+        : {
+            eyebrow: 'Recruitment · Transfer market',
+            title: 'Build your squad',
+            sub: 'Negotiate with rival clubs, sign free agents and keep the wage bill under control.',
+          };
 
   const selectPlayer = (player: Player) => {
     setSelectedId(player.id);
@@ -194,9 +218,9 @@ export function TransfersPage({ career, onSign, onToggleShortlist, notify }: Tra
     <>
       <div className="page-head">
         <div>
-          <p className="eyebrow">Transfer room</p>
-          <h1>Build your squad</h1>
-          <p className="page-sub">Negotiate with rival clubs, sign free agents and keep the wage bill under control.</p>
+          <p className="eyebrow">{headCopy.eyebrow}</p>
+          <h1>{headCopy.title}</h1>
+          <p className="page-sub">{headCopy.sub}</p>
         </div>
       </div>
 
@@ -221,18 +245,6 @@ export function TransfersPage({ career, onSign, onToggleShortlist, notify }: Tra
           <strong>{agentPlayers.length}</strong>
           <small>Including scouted prospects</small>
         </div>
-      </div>
-
-      <div className="tabs transfer-tabs" role="tablist" aria-label="Transfer lists">
-        <button role="tab" aria-selected={tab === 'market'} className={tab === 'market' ? 'active' : ''} onClick={() => changeTab('market')}>
-          <ArrowLeftRight size={16} /> Transfer market <span>{marketPlayers.length}</span>
-        </button>
-        <button role="tab" aria-selected={tab === 'shortlist'} className={tab === 'shortlist' ? 'active' : ''} onClick={() => changeTab('shortlist')}>
-          <Star size={16} /> Shortlist <span>{shortlistPlayers.length}</span>
-        </button>
-        <button role="tab" aria-selected={tab === 'agents'} className={tab === 'agents' ? 'active' : ''} onClick={() => changeTab('agents')}>
-          <Handshake size={16} /> Free agents <span>{agentPlayers.length}</span>
-        </button>
       </div>
 
       <div className="transfer-layout">
