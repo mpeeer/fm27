@@ -21,7 +21,7 @@ export type Mentality = 'Defensive' | 'Balanced' | 'Attacking';
 export type PassingStyle = 'Short' | 'Mixed' | 'Direct';
 export type TrainingFocus = 'Attacking' | 'Defending' | 'Technical' | 'Physical' | 'Tactical' | 'Recovery';
 export type TrainingIntensity = 'Rest' | 'Light' | 'Normal' | 'Intense';
-export type MessageType = 'board' | 'match' | 'transfer' | 'scout' | 'club' | 'training' | 'welcome';
+export type MessageType = 'board' | 'match' | 'transfer' | 'scout' | 'club' | 'training' | 'welcome' | 'international';
 export type PageId =
   | 'home'
   | 'squad'
@@ -32,7 +32,9 @@ export type PageId =
   | 'season'
   | 'club'
   | 'licensing'
-  | 'matchday';
+  | 'matchday'
+  | 'international'
+  | 'world-cup';
 
 export type CrestShape = 'shield' | 'circle' | 'diamond' | 'hex' | 'banner' | 'roundel';
 export type CrestPattern = 'stripes' | 'sash' | 'chevron' | 'halves' | 'hoops' | 'cross' | 'star' | 'waves';
@@ -323,6 +325,72 @@ export interface Board {
   targetPoints: number;
 }
 
+// ---------- International management & World Cup ----------
+
+export type IntlTrainingFocus = 'Set Pieces' | 'Pressing' | 'Build-up' | 'Finishing' | 'Cohesion' | 'Recovery';
+
+export interface IntlTrainingDay {
+  day: string;
+  focus: IntlTrainingFocus;
+  intensity: TrainingIntensity;
+}
+
+export interface IntlTrainingReport {
+  week: number;
+  improved: TrainingGain[];
+  notes: string[];
+}
+
+export type IntlStage = 'friendly' | 'group' | 'r16' | 'qf' | 'sf' | 'final';
+
+export interface IntlResult extends MatchResult {
+  homePens?: number;
+  awayPens?: number;
+  winnerTeamId?: string;
+}
+
+export interface IntlFixture {
+  id: string;
+  competition: 'friendly' | 'world-cup';
+  stage: IntlStage;
+  group?: string;
+  /** Friendly: league round after which it can be played. Group: 1-3. Knockout: round order. */
+  matchday: number;
+  homeTeamId: string;
+  awayTeamId: string;
+  date: string;
+  result?: IntlResult;
+}
+
+export type WorldCupStage = 'group' | 'r16' | 'qf' | 'sf' | 'final' | 'done';
+
+export interface WorldCupState {
+  year: number;
+  /** Group letter -> national team ids. */
+  groups: Record<string, string[]>;
+  fixtures: IntlFixture[];
+  stage: WorldCupStage;
+  championTeamId?: string;
+  /** How the user's nation went out, for the record book. */
+  userFinish?: string;
+}
+
+export interface InternationalState {
+  nationId: string | null;
+  /** Named squad, capped at 23 players (the FM27 World Cup limit, not 26). */
+  squad: string[];
+  tactics: Tactics;
+  training: {
+    days: IntlTrainingDay[];
+    cohesion: number;
+    lastReport: IntlTrainingReport | null;
+  };
+  /** International friendlies for the current season. */
+  friendlies: IntlFixture[];
+  worldCup: WorldCupState | null;
+  history: { year: number; finish: string; champion: string }[];
+}
+
 export interface Career {
   version: number;
   manager: { name: string };
@@ -355,6 +423,7 @@ export interface Career {
   captainId: string | null;
   transferHistory: TransferRecord[];
   seasonComplete: boolean;
+  international: InternationalState;
   createdAt: number;
   updatedAt: number;
 }

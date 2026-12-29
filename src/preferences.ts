@@ -20,6 +20,7 @@ export const SHORTCUT_ACTIONS: ShortcutActionDef[] = [
   { id: 'recruitment', label: 'Open Recruitment', defaultKey: '4' },
   { id: 'training', label: 'Open Training', defaultKey: '5' },
   { id: 'club', label: 'Open Club', defaultKey: '6' },
+  { id: 'international', label: 'Open International', defaultKey: '7' },
   { id: 'matchday', label: 'Go to Matchday', defaultKey: 'm' },
   { id: 'messages', label: 'Open Messages', defaultKey: 'i' },
   { id: 'preferences', label: 'Open Preferences', defaultKey: 'p' },
@@ -65,6 +66,7 @@ export const LANDING_AREAS: { id: AreaId; label: string }[] = [
   { id: 'recruitment', label: 'Recruitment' },
   { id: 'training', label: 'Training' },
   { id: 'club', label: 'Club' },
+  { id: 'international', label: 'International' },
 ];
 
 const DEFAULT_LANDING: Record<AreaId, ScreenId> = {
@@ -74,6 +76,7 @@ const DEFAULT_LANDING: Record<AreaId, ScreenId> = {
   recruitment: 'recruitment/market',
   training: 'training/planner',
   club: 'club/office',
+  international: 'international/team',
 };
 
 export const DEFAULT_BOOKMARKS: ScreenId[] = [

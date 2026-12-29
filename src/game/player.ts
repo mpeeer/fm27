@@ -11,6 +11,7 @@ import {
   groupForPosition,
 } from './data';
 import { squadsForNewCareer } from './live';
+import { nationTeamName } from './nations';
 import { clamp, roundTo } from './format';
 import type { AttrKey, LeagueId, Player, PositionCode, ScoutRegion } from './types';
 
@@ -336,7 +337,20 @@ export function clubForTeamId(teamId: string) {
   return CLUB_MAP[clubId];
 }
 
+/** Labels for teams that are not clubs: national teams ("intl:<nationId>") and Shuffle Draft sides. */
+const EXTRA_TEAMS: Record<string, { name: string; short: string }> = {};
+
+export function registerTeamLabels(entries: Record<string, { name: string; short: string }>): void {
+  for (const [id, label] of Object.entries(entries)) {
+    EXTRA_TEAMS[id] = { name: label.name, short: label.short };
+  }
+}
+
 export function teamName(teamId: string): string {
+  const nation = nationTeamName(teamId);
+  if (nation) return nation;
+  const extra = EXTRA_TEAMS[teamId];
+  if (extra) return extra.name;
   const [clubId, leagueId] = teamId.split('__');
   const club = CLUB_MAP[clubId];
   if (!club) return teamId;
@@ -344,6 +358,10 @@ export function teamName(teamId: string): string {
 }
 
 export function teamShortName(teamId: string): string {
+  const nation = nationTeamName(teamId);
+  if (nation) return nation;
+  const extra = EXTRA_TEAMS[teamId];
+  if (extra) return extra.short;
   const [clubId] = teamId.split('__');
   const club = CLUB_MAP[clubId];
   if (!club) return teamId;

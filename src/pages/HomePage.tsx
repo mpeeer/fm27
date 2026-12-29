@@ -33,6 +33,7 @@ import {
 import { formatDateLong, formatDateShort, moneyShort, ordinal, wageText } from '../game/format';
 import { playerOverall, teamName, teamShortName } from '../game/player';
 import { profileForTeam, userProfile, userTeamRating } from '../game/match';
+import { worldCupPending } from '../game/international';
 import type { Career, PageId, Player } from '../game/types';
 import { Crest, LeagueLogo } from '../components/Crest';
 import { FormDot } from '../components/PlayerVisuals';
@@ -85,6 +86,7 @@ export function HomePage({ career, onNavigate, onOpenInbox, onOpenLastMatch, til
   const nextOpponent = oppId ? teamName(oppId) : '';
   const firstName = career.manager.name.split(' ')[0] || career.manager.name;
   const unreadMessages = career.inbox.filter((m) => !m.read).length;
+  const wcPending = worldCupPending(career);
 
   // Picking the partner tile in a "Swap tile" dropdown exchanges the two tiles' places.
   const swapSide = (own: TilePrefs['side'], chosen: string) => {
@@ -164,7 +166,10 @@ export function HomePage({ career, onNavigate, onOpenInbox, onOpenLastMatch, til
             <h2>Season complete</h2>
             <p>
               {club.shortName} finished {ordinal(pos)} with {userRow?.points ?? 0} points. The board has filed its
-              review and prize money is in the bank. Start the next campaign from the Competitions page whenever you are ready.
+              review and prize money is in the bank.{' '}
+              {wcPending
+                ? 'Your World Cup campaign is next. Play it from the International screen before the next season starts.'
+                : 'Start the next campaign from the Competitions page whenever you are ready.'}
             </p>
           </div>
         </div>
@@ -174,7 +179,12 @@ export function HomePage({ career, onNavigate, onOpenInbox, onOpenLastMatch, til
             <p>{table[0] ? `${teamName(table[0].teamId)} lifted the trophy with ${table[0].points} points.` : 'The title race is complete.'}</p>
           </div>
           <div className="hero-actions">
-            <button className="btn btn-primary btn-lg" onClick={() => onNavigate('season')}>
+            {wcPending && (
+              <button className="btn btn-primary btn-lg" onClick={() => onNavigate('world-cup')}>
+                Play World Cup <ArrowRight size={18} />
+              </button>
+            )}
+            <button className={`btn btn-lg ${wcPending ? 'btn-secondary' : 'btn-primary'}`} onClick={() => onNavigate('season')}>
               Open season review <ArrowRight size={18} />
             </button>
           </div>

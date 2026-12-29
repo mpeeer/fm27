@@ -34,6 +34,15 @@ import {
   userTeamRating,
 } from './match';
 import {
+  createInternationalState,
+  migrateInternational,
+  onMatchdayAdvancedInternational,
+  onNextSeasonInternational,
+  onSeasonCompleteInternational,
+  worldCupPending,
+} from './international';
+import { NATIONS, parseNationTeamId, nationTeamId } from './nations';
+import {
   ATTR_KEYS,
   calcOverall,
   generateProspect,
@@ -243,6 +252,7 @@ export function createCareer(input: {
   clubId: string;
   leagueId: LeagueId;
   managerName: string;
+  nationId?: string | null;
 }): Career {
   const club = CLUB_MAP[input.clubId] ?? ALL_CLUBS[0];
   const leagueId = input.leagueId;
@@ -327,6 +337,16 @@ export function createCareer(input: {
     captainId: captain,
     transferHistory: [],
     seasonComplete: false,
+    // Filled in below by createInternationalState once the player pools exist.
+    international: {
+      nationId: null,
+      squad: [],
+      tactics: { formationId: formation.id, lineup: {}, mentality: 'Balanced', pressing: 55, tempo: 55, width: 50, passing: 'Mixed' },
+      training: { days: [], cohesion: 70, lastReport: null },
+      friendlies: [],
+      worldCup: null,
+      history: [],
+    },
     createdAt: Date.now(),
     updatedAt: Date.now(),
   };
@@ -338,6 +358,10 @@ export function createCareer(input: {
   }
   const target = recomputeBoardTarget(base, userTeamId);
   base.board = { confidence: 68, targetPosition: target.targetPosition, targetPoints: target.targetPoints };
+
+  // National team pools (real players plus generated squad fillers) and an optional national job.
+  const requestedNation = input.nationId && parseNationTeamId(nationTeamId(input.nationId)) ? input.nationId : null;
+  base.international = createInternationalState(base, requestedNation);
 
   const firstFixture = base.fixtures[leagueId][0].find((f) => f.homeTeamId === userTeamId || f.awayTeamId === userTeamId);
   const opponentId = firstFixture ? (firstFixture.homeTeamId === userTeamId ? firstFixture.awayTeamId : firstFixture.homeTeamId) : '';
@@ -361,6 +385,22 @@ export function createCareer(input: {
     'Your club pack is ready',
     `Football 27 uses real Premier League and Women's Super League clubs and real player names. Squads are based on the 2026/27 line-ups and carried into the game's fictional 2027/28 season; ratings, wages and development are the game's own estimates.\n\nClub crests and league logos are official marks of their owners, used for identification only. The game also checks its live data feed for newer squads and crests while you play. Football 27 is independent and not affiliated with any league, club or player.\n\nThe Licensing screen in the Club menu holds the full register, the data notes and the open-source notices for the software that powers the game.`,
   );
+  if (base.international.nationId) {
+    const nationName = NATIONS[base.international.nationId]?.name ?? 'your nation';
+    addMessage(
+      base,
+      'international',
+      `You are in charge of ${nationName}`,
+      `The federation has appointed you as ${nationName} manager alongside your club role.\n\nYour named squad is capped at 23 players, the World Cup limit in FM27 (not 26). Pick the squad and shape the tactics on the International screen, set up dedicated international training sessions, and play the season's friendlies when they come around.\n\nThe next World Cup is at the end of the ${base.seasonYear}/${String(base.seasonYear + 1).slice(2)} season. All 32 national teams qualify, so your job now is to arrive ready.`,
+    );
+  } else {
+    addMessage(
+      base,
+      'international',
+      'International management is open',
+      `The International hub is now part of your career. You can take charge of one of 32 national teams at any time and manage them alongside your club.\n\nNational managers name a 23-player squad, run dedicated international training sessions and compete in the World Cup at the end of every fourth season — the first is at the end of the ${base.seasonYear}/${String(base.seasonYear + 1).slice(2)} campaign.\n\nOpen the International tab to choose a nation.`,
+    );
+  }
   base.updatedAt = Date.now();
   return base;
 }
@@ -381,7 +421,10 @@ export function loadCareer(): Career | null {
     const parsed = JSON.parse(raw) as Partial<Career>;
     if (!parsed || parsed.version !== CAREER_VERSION || !parsed.players || !parsed.fixtures || !parsed.userTeamId) return null;
     if (!parsed.tactics || !parsed.finances || !parsed.facilities) return null;
-    return parsed as Career;
+    const career = parsed as Career;
+    // Saves made before international management existed gain the new state without a version bump.
+    migrateInternational(career);
+    return career;
   } catch {
     return null;
   }
@@ -1111,6 +1154,8 @@ function completeSeason(career: Career): void {
     `Season review: ${ordinal(userPos)} place`,
     `${teamName(career.userTeamId)} finished ${ordinal(userPos)} in the ${LEAGUES[career.leagueId].name} with ${points} points.\n\nChampions: ${champion ? teamName(champion.teamId) : 'not decided'}.\nTop scorer: ${topScorer ? `${topScorer.name} (${topScorer.goals})` : 'no goals recorded'}.\n\n${verdict}\n\nPrize money of ${moneyShort(prize)} has been added to the club balance and transfer budget. Board confidence is now ${career.board.confidence}%.\n\nOpen the Season page to review the table, then start the next campaign when you are ready.`,
   );
+  // Close out the season's international friendlies and run the World Cup if this is a World Cup summer.
+  onSeasonCompleteInternational(career);
 }
 
 export function finishMatchday(input: Career, reportInput: MatchReport): Career {
@@ -1226,6 +1271,8 @@ export function finishMatchday(input: Career, reportInput: MatchReport): Career 
       }
     }
     completeSeason(c);
+  } else {
+    onMatchdayAdvancedInternational(c);
   }
   c.updatedAt = Date.now();
   return c;
@@ -1233,6 +1280,8 @@ export function finishMatchday(input: Career, reportInput: MatchReport): Career 
 
 export function startNextSeason(input: Career): Career {
   if (!input.seasonComplete) return input;
+  // A World Cup must be played (or simulated) before the next club season can begin.
+  if (worldCupPending(input)) return input;
   const c = structuredClone(input);
   const rng = makeRng((Date.now() ^ hashString(`${c.manager.name}-${c.season}-next`)) >>> 0);
   const usedNames = new Set(Object.values(c.players).map((p) => p.name));
@@ -1375,6 +1424,7 @@ export function startNextSeason(input: Career): Career {
   c.finances.wageBudget = Math.max(c.finances.wageBudget, roundTo(wageSpend(c) * 1.16, 5_000));
   c.training.tacticalFamiliarity = clamp(c.training.tacticalFamiliarity - 10, 45, 100);
   c.training.lastReport = null;
+  onNextSeasonInternational(c);
 
   if (!c.captainId || !c.players[c.captainId] || c.players[c.captainId].teamId !== c.userTeamId) {
     const sorted = userPlayers(c).sort((a, b) => playerOverall(b) - playerOverall(a));

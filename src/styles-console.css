@@ -1,0 +1,80 @@
+/* Shared match console: national teams, World Cup and Shuffle Draft */
+
+.console-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.console-badge-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.console-badge-slot > * {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.console-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 50%;
+  font-family: var(--font-display, var(--font-body));
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  user-select: none;
+}
+
+.console-vs-inline {
+  font-weight: 500;
+  opacity: 0.55;
+  font-size: 0.72em;
+}
+
+.console-pens-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 12px 0 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+/* Minor spacing polish on top of the existing match styles. */
+.console-shell .match-preview-grid {
+  margin-top: 0;
+}
+
+.console-shell .live-layout {
+  margin-top: 0;
+}
+
+.console-shell .report-hero {
+  margin-bottom: 18px;
+}
+
+.console-shell .report-actions {
+  margin-top: 4px;
+}
+
+@media (max-width: 700px) {
+  .console-shell {
+    gap: 14px;
+  }
+
+  .console-pens-line {
+    white-space: normal;
+    text-align: center;
+    justify-content: center;
+  }
+}

@@ -5,6 +5,7 @@ import {
   CirclePlay,
   ClipboardList,
   FileText,
+  Globe,
   Handshake,
   LayoutDashboard,
   Mail,
@@ -19,7 +20,7 @@ import {
 } from 'lucide-react';
 import type { PageId } from './game/types';
 
-export type AreaId = 'portal' | 'squad' | 'tactics' | 'recruitment' | 'training' | 'club';
+export type AreaId = 'portal' | 'squad' | 'tactics' | 'recruitment' | 'training' | 'club' | 'international';
 
 export type ScreenId =
   | 'portal/overview'
@@ -38,6 +39,9 @@ export type ScreenId =
   | 'club/office'
   | 'club/competitions'
   | 'club/licensing'
+  | 'international/team'
+  | 'international/training'
+  | 'international/world-cup'
   | 'matchday';
 
 export interface AreaDef {
@@ -63,6 +67,7 @@ export const AREAS: AreaDef[] = [
   { id: 'recruitment', label: 'Recruitment', blurb: 'Transfers, free agents and scouting', icon: ArrowLeftRight },
   { id: 'training', label: 'Training', blurb: 'Weekly plan and player development', icon: CalendarDays },
   { id: 'club', label: 'Club', blurb: 'Club office, competitions and licensing', icon: Building2 },
+  { id: 'international', label: 'International', blurb: 'National team, international training and World Cup', icon: Globe },
 ];
 
 export const AREA_MAP: Record<AreaId, AreaDef> = Object.fromEntries(AREAS.map((a) => [a.id, a])) as Record<
@@ -94,6 +99,10 @@ export const SCREENS: ScreenDef[] = [
   { id: 'club/competitions', area: 'club', label: 'Competitions', blurb: 'League table, leaderboards and fixtures', icon: Trophy },
   { id: 'club/licensing', area: 'club', label: 'Licensing', blurb: 'Register, open-source notices and charter', icon: Scale },
 
+  { id: 'international/team', area: 'international', label: 'National team', blurb: 'Take charge, pick a 23-player squad and set tactics', icon: Globe },
+  { id: 'international/training', area: 'international', label: 'International training', blurb: 'Dedicated camp sessions for national team managers', icon: CalendarDays },
+  { id: 'international/world-cup', area: 'international', label: 'World Cup', blurb: 'Groups, knockout bracket and fixtures in your career', icon: Trophy },
+
   { id: 'matchday', area: 'matchday', label: 'Matchday', blurb: 'Pre-match talk, live 2D match and full-time report', icon: CirclePlay },
 ];
 
@@ -109,6 +118,7 @@ export const AREA_SCREENS: Record<AreaId, ScreenDef[]> = {
   recruitment: SCREENS.filter((s) => s.area === 'recruitment'),
   training: SCREENS.filter((s) => s.area === 'training'),
   club: SCREENS.filter((s) => s.area === 'club'),
+  international: SCREENS.filter((s) => s.area === 'international'),
 };
 
 export function areaOf(screen: ScreenId): AreaId | 'matchday' {
@@ -135,4 +145,6 @@ export const PAGE_TO_SCREEN: Record<PageId, ScreenId> = {
   club: 'club/office',
   licensing: 'club/licensing',
   matchday: 'matchday',
+  international: 'international/team',
+  'world-cup': 'international/world-cup',
 };

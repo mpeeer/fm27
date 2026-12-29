@@ -3185,6 +3185,11 @@ input[type='range']::-moz-range-thumb {
   --topic-soft: rgba(236, 72, 153, 0.12);
 }
 
+.msg-international {
+  --topic: #0e7490;
+  --topic-soft: rgba(6, 182, 212, 0.16);
+}
+
 .msg-pill-all {
   --topic: #1d4ed8;
   --topic-soft: rgba(37, 99, 235, 0.11);
@@ -4491,4 +4496,151 @@ input[type='range']::-moz-range-thumb {
 @media (max-width: 480px) {
   .live-badge { padding: 0 8px; gap: 5px; }
   .live-badge-text { display: none; }
+}
+
+/* ---------- Title screen: Shuffle Draft entry and national team select ---------- */
+
+.draft-entry-card {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  max-width: 640px;
+  margin-bottom: 20px;
+  padding: 12px 13px;
+  border: 1px solid rgba(129, 140, 248, 0.42);
+  border-radius: 16px;
+  background: linear-gradient(120deg, rgba(255, 255, 255, 0.8), rgba(224, 231, 255, 0.55));
+  box-shadow: inset 0 1px 0 #ffffff, 0 24px 48px -32px rgba(67, 56, 202, 0.55);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+}
+
+.draft-entry-mark {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #4f46e5, #0ea5e9);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 10px 20px -12px rgba(67, 56, 202, 0.7);
+}
+
+.draft-entry-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.draft-entry-text .continue-label {
+  color: #4338ca;
+}
+
+.draft-entry-text strong {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+
+.draft-entry-text p {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #4c5f86;
+}
+
+.draft-entry-btn {
+  flex-shrink: 0;
+}
+
+.nation-select-wrap {
+  position: relative;
+}
+
+.nation-select-icon {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #0f766e;
+  pointer-events: none;
+}
+
+.nation-select-wrap::after {
+  content: '';
+  position: absolute;
+  right: 15px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid #64748b;
+  border-bottom: 2px solid #64748b;
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+
+.nation-select {
+  width: 100%;
+  padding-left: 38px;
+  padding-right: 36px;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+
+/* Seven primary areas: give the top bar room before the club chip and at laptop widths. */
+@media (max-width: 1600px) and (min-width: 1181px) {
+  .club-chip-top {
+    display: none;
+  }
+}
+
+@media (max-width: 1400px) and (min-width: 1181px) {
+  .primary-nav {
+    gap: 1px;
+  }
+
+  .primary-link {
+    padding-left: 7px;
+    padding-right: 2px;
+    font-size: 12px;
+    gap: 4px;
+  }
+
+  .primary-caret {
+    width: 21px;
+  }
+}
+
+@media (max-width: 700px) {
+  .draft-entry-card {
+    flex-wrap: wrap;
+  }
+
+  .draft-entry-btn {
+    width: 100%;
+  }
+}
+
+@media (max-width: 560px) {
+  .draft-entry-card {
+    padding: 11px 12px;
+    gap: 10px;
+  }
+
+  .draft-entry-mark {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+  }
+
+  .draft-entry-text strong {
+    font-size: 20px;
+  }
 }

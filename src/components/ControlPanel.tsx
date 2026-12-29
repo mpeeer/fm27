@@ -12,6 +12,16 @@ import {
   wageSpend,
 } from '../game/career';
 import { LEAGUES, totalRoundsFor } from '../game/data';
+import {
+  INTL_SQUAD_CAP,
+  getNextIntlFixture,
+  intlStageLabel,
+  intlTeamName,
+  nextWorldCupYear,
+  worldCupPending,
+  worldCupStageLabel,
+} from '../game/international';
+import { NATIONS } from '../game/nations';
 import { formatDateLong, formatDateShort, moneyShort, ordinal, pct } from '../game/format';
 import { playerOverall } from '../game/player';
 import type { Career } from '../game/types';
@@ -184,6 +194,47 @@ export function ControlPanel({ career, screen, unreadCount, onNavigate, onAutoPi
           : { label: 'Enter matchday', primary: true, onClick: () => onNavigate('matchday') },
         { label: 'Tactics board', onClick: () => onNavigate('tactics/board') },
         { label: 'Weekly plan', onClick: () => onNavigate('training/planner') },
+      ];
+      break;
+    }
+    case 'international': {
+      const intl = career.international;
+      const nationId = intl?.nationId ?? null;
+      const nation = nationId ? NATIONS[nationId] : null;
+      const wc = intl?.worldCup ?? null;
+      const wcPending = worldCupPending(career);
+      const nextIntl = getNextIntlFixture(career);
+      const wcYear = wc?.year ?? nextWorldCupYear(career);
+      context = nation
+        ? `${nation.name} · ${wcPending ? `World Cup ${wcYear} · ${worldCupStageLabel(wc?.stage ?? 'group')}` : `next World Cup ${nextWorldCupYear(career)}`}`
+        : `Next World Cup ${nextWorldCupYear(career)}`;
+      facts = [
+        { label: 'National team', value: nation ? nation.name : 'Not selected' },
+        { label: 'World Cup squad', value: nation ? `${intl?.squad.length ?? 0} of ${INTL_SQUAD_CAP} players` : `— of ${INTL_SQUAD_CAP}` },
+        { label: 'Cohesion', value: intl ? `${intl.training.cohesion}%` : '—' },
+        {
+          label: 'World Cup',
+          value: wcPending
+            ? `${wcYear} · in progress`
+            : wc && wc.stage === 'done'
+              ? `${wc.year} · ${wc.championTeamId ? intlTeamName(wc.championTeamId) : 'complete'}`
+              : `Next: ${nextWorldCupYear(career)}`,
+        },
+        {
+          label: 'Next international',
+          value: nextIntl
+            ? `${intlStageLabel(nextIntl)} · ${intlTeamName(nextIntl.homeTeamId)} vs ${intlTeamName(nextIntl.awayTeamId)}`
+            : nation
+              ? 'No fixture ready'
+              : 'Take a national job',
+        },
+      ];
+      actions = [
+        wcPending && career.seasonComplete
+          ? { label: 'Play World Cup', primary: true, onClick: () => onNavigate('international/world-cup') }
+          : { label: nation ? 'National team' : 'Choose a nation', primary: true, onClick: () => onNavigate('international/team') },
+        { label: 'International training', onClick: () => onNavigate('international/training') },
+        { label: 'World Cup', onClick: () => onNavigate('international/world-cup') },
       ];
       break;
     }
