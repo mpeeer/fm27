@@ -15,6 +15,9 @@ import './styles-club.css';
 import './styles-match.css';
 import './styles-responsive.css';
 import './styles-glass.css';
+import './styles-console.css';
+import './styles-international.css';
+import './styles-draft.css';
 import App from './App';
 import { LiveDataProvider } from './components/LiveData';
 

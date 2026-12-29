@@ -221,7 +221,10 @@ export function LicensingPage({ standalone = false, onBack }: LicensingPageProps
               sponsored by or endorsed by the Premier League, the Women’s Super League, any club, player, league or data
               provider. Squads start from public 2026/27 first-team lists and are carried into a fictional 2027/28
               season; ratings, wages, contracts, potential and development are game data, not official statistics.
-              Initial free agents, academy graduates, scouting prospects and annual squad refills are generated players.
+              Initial free agents, academy graduates, scouting prospects, annual squad refills and national-team squad
+              fillers are generated players. National teams show original code-drawn roundels in national colours, not
+              official federation crests. The World Cup and Shuffle Draft are fictional in-game competitions and are not
+              affiliated with or endorsed by FIFA or any football federation.
             </p>
           </div>
         </div>
@@ -309,7 +312,9 @@ export function LicensingPage({ standalone = false, onBack }: LicensingPageProps
                 First-team squads start from public 2026/27 squad lists, with real names, shirt numbers, ages and
                 nationalities, and refresh from the game’s live data feed. Overall ratings, attributes, wages, contracts,
                 morale and development are set by the game’s own model for a fictional 2027/28 season. Initial free
-                agents, academy graduates, scouting prospects and annual squad refills are generated players.
+                agents, academy graduates, scouting prospects, annual squad refills and national-team squad fillers are
+                generated players. National team roundels are original drawings, and the World Cup and Shuffle Draft are
+                fictional in-game competitions.
               </p>
             </article>
             <article className="charter-card">
@@ -338,16 +343,19 @@ export function LicensingPage({ standalone = false, onBack }: LicensingPageProps
               <h2>Independence statement</h2>
               <p>
                 Football 27 is an independent, unaffiliated project. It is not connected to, sponsored by or endorsed
-                by the Premier League, the Women’s Super League, the Football Association, any club, player, manager,
-                sponsor, broadcaster, data provider or game publisher. Club and player names, crests and logos are used
-                for identification only, and no official endorsement is claimed or implied.
+                by the Premier League, the Women’s Super League, the Football Association, FIFA, any club, player,
+                manager, sponsor, broadcaster, data provider or game publisher. Club and player names, crests and logos
+                are used for identification only, and no official endorsement is claimed or implied. National team
+                badges are original code-drawn roundels, not official federation or FIFA marks.
               </p>
             </div>
           </div>
           <div className="charter-callout">
             <strong>In plain terms:</strong> real club and player names, official club crests and league logos used for
-            identification, original code, and game ratings that are our own estimates. Football 27 is not an official
-            licensed football product.
+            identification, original code-drawn national team roundels, original code, and game ratings and squad
+            fillers that are our own estimates and creations. The World Cup is a fictional tournament, Shuffle Draft is
+            an offline single-player mode against AI managers, and Football 27 is not an official licensed football
+            product.
           </div>
         </div>
       )}

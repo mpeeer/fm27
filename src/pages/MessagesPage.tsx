@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Building2,
   Dumbbell,
+  Globe,
   Landmark,
   Sparkles,
   Telescope,
@@ -18,7 +19,7 @@ interface TopicMeta {
   next?: { label: string; page: PageId };
 }
 
-const TOPIC_ORDER: MessageType[] = ['board', 'match', 'transfer', 'scout', 'training', 'club', 'welcome'];
+const TOPIC_ORDER: MessageType[] = ['board', 'match', 'transfer', 'scout', 'training', 'club', 'international', 'welcome'];
 
 const TOPIC_META: Record<MessageType, TopicMeta> = {
   board: { label: 'Board', icon: Landmark, next: { label: 'Open club office', page: 'club' } },
@@ -27,6 +28,7 @@ const TOPIC_META: Record<MessageType, TopicMeta> = {
   scout: { label: 'Scouting', icon: Telescope, next: { label: 'Open scouting network', page: 'scouting' } },
   training: { label: 'Training', icon: Dumbbell, next: { label: 'Open weekly plan', page: 'training' } },
   club: { label: 'Club', icon: Building2, next: { label: 'Open club office', page: 'club' } },
+  international: { label: 'International', icon: Globe, next: { label: 'Open International hub', page: 'international' } },
   welcome: { label: 'Welcome', icon: Sparkles, next: { label: 'Open tactics board', page: 'tactics' } },
 };
 
@@ -43,7 +45,7 @@ export function MessagesPage({ messages, onRead, onNavigate }: MessagesPageProps
     return first?.id ?? null;
   });
   const counts = useMemo(() => {
-    const map: Record<MessageType, number> = { board: 0, match: 0, transfer: 0, scout: 0, training: 0, club: 0, welcome: 0 };
+    const map: Record<MessageType, number> = { board: 0, match: 0, transfer: 0, scout: 0, training: 0, club: 0, international: 0, welcome: 0 };
     for (const message of messages) map[message.type] += 1;
     return map;
   }, [messages]);

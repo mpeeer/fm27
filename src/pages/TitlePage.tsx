@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { ArrowRight, CheckCircle2, CirclePlay, FileCheck2, SlidersHorizontal, UsersRound } from 'lucide-react';
+import { ArrowRight, CheckCircle2, CirclePlay, FileCheck2, Globe, Shuffle, SlidersHorizontal, UsersRound } from 'lucide-react';
 import { CLUB_MAP, LEAGUES, clubsForLeague, totalRoundsFor } from '../game/data';
+import { NATIONS, nationsForLeague } from '../game/nations';
 import { teamName, teamShortName } from '../game/player';
 import type { Career, LeagueId } from '../game/types';
 import { Crest, LeagueLogo, MiniMark } from '../components/Crest';
@@ -9,8 +10,10 @@ import { LicensingPage } from './LicensingPage';
 
 interface TitlePageProps {
   savedCareer: Career | null;
-  onStart: (input: { clubId: string; leagueId: LeagueId; managerName: string }) => void;
+  onStart: (input: { clubId: string; leagueId: LeagueId; managerName: string; nationId?: string | null }) => void;
   onContinue: () => void;
+  onOpenDraft: () => void;
+  hasDraft: boolean;
 }
 
 function StadiumArt() {
@@ -58,13 +61,16 @@ function StadiumArt() {
   );
 }
 
-export function TitlePage({ savedCareer, onStart, onContinue }: TitlePageProps) {
+export function TitlePage({ savedCareer, onStart, onContinue, onOpenDraft, hasDraft }: TitlePageProps) {
   const [leagueId, setLeagueId] = useState<LeagueId>('men');
   const [clubId, setClubId] = useState<string>(() => clubsForLeague('men')[0].id);
   const [managerName, setManagerName] = useState('Jamie Hale');
+  const [nationId, setNationId] = useState('');
   const [showLicensing, setShowLicensing] = useState(false);
   const clubs = clubsForLeague(leagueId);
+  const nations = nationsForLeague(leagueId);
   const selected = CLUB_MAP[clubId] ?? clubs[0];
+  const selectedNation = nationId ? NATIONS[nationId] ?? null : null;
 
   if (showLicensing) {
     return <LicensingPage standalone onBack={() => setShowLicensing(false)} />;
@@ -72,7 +78,7 @@ export function TitlePage({ savedCareer, onStart, onContinue }: TitlePageProps) 
 
   const handleStart = () => {
     if (!managerName.trim()) return;
-    onStart({ clubId, leagueId, managerName: managerName.trim() });
+    onStart({ clubId, leagueId, managerName: managerName.trim(), nationId: nationId || null });
   };
 
   return (
@@ -106,8 +112,9 @@ export function TitlePage({ savedCareer, onStart, onContinue }: TitlePageProps) 
           </h1>
           <p className="title-tagline">Run the club. Own the matchday.</p>
           <p className="title-lede">
-            Build a squad, set the press and make the call from the dugout. Football 27 is a complete club management
-            game with the Premier League and the Women’s Super League, real players, live 2D matchdays and official club crests.
+            Build a squad, set the press and make the call from the dugout. Football 27 is a complete management game with
+            the Premier League and the Women’s Super League, real players, live 2D matchdays, official club crests,
+            national teams and a World Cup inside your career.
           </p>
 
           {savedCareer && (
@@ -131,12 +138,38 @@ export function TitlePage({ savedCareer, onStart, onContinue }: TitlePageProps) 
             </div>
           )}
 
+          <div className="draft-entry-card">
+            <span className="draft-entry-mark" aria-hidden="true"><Shuffle size={21} /></span>
+            <div className="draft-entry-text">
+              <span className="continue-label">New game mode</span>
+              <strong>Shuffle Draft</strong>
+              <p>Take on AI managers in a knockout, group or league run. Each round you pick from a shared set of 20 players, rotate through new sets, bookmark targets and re-draft up to five times.</p>
+            </div>
+            <button className="btn btn-secondary draft-entry-btn" onClick={onOpenDraft}>
+              {hasDraft ? 'Resume draft' : 'Play Shuffle Draft'} <ArrowRight size={16} />
+            </button>
+          </div>
+
           <div className="feature-grid">
             <div className="feature-item">
               <span className="feature-icon"><CirclePlay size={19} /></span>
               <div>
                 <strong>Live 2D matchday</strong>
                 <p>Every minute, every chance, with a half-time call to make.</p>
+              </div>
+            </div>
+            <div className="feature-item">
+              <span className="feature-icon"><Globe size={19} /></span>
+              <div>
+                <strong>International & World Cup</strong>
+                <p>Manage a national team in your career: 23-player squads, dedicated training and the World Cup.</p>
+              </div>
+            </div>
+            <div className="feature-item">
+              <span className="feature-icon"><Shuffle size={19} /></span>
+              <div>
+                <strong>Shuffle Draft</strong>
+                <p>Draft from rotating sets of 20 players and chase a title against AI managers.</p>
               </div>
             </div>
             <div className="feature-item">
@@ -180,6 +213,7 @@ export function TitlePage({ savedCareer, onStart, onContinue }: TitlePageProps) 
                   onClick={() => {
                     setLeagueId(lg);
                     setClubId(clubsForLeague(lg)[0].id);
+                    setNationId('');
                   }}
                   aria-pressed={leagueId === lg}
                 >
@@ -221,6 +255,32 @@ export function TitlePage({ savedCareer, onStart, onContinue }: TitlePageProps) 
                 );
               })}
             </div>
+          </div>
+
+          <div className="setup-field">
+            <div className="setup-label-row">
+              <label className="setup-label" htmlFor="nation-select">National team (optional)</label>
+              <span className="setup-hint">32 nations · 23-player World Cup squads</span>
+            </div>
+            <div className="nation-select-wrap">
+              <Globe size={16} className="nation-select-icon" aria-hidden="true" />
+              <select
+                id="nation-select"
+                className="text-input manager-input nation-select"
+                value={nationId}
+                onChange={(e) => setNationId(e.target.value)}
+              >
+                <option value="">No national team — focus on your club</option>
+                {nations.map((nation) => (
+                  <option key={nation.id} value={nation.id}>{nation.name}</option>
+                ))}
+              </select>
+            </div>
+            <p className="field-hint">
+              {selectedNation
+                ? `You will manage ${selectedNation.name} alongside your club: friendlies, a 23-player squad, dedicated international training and the World Cup at the end of every fourth season.`
+                : 'You can also take a national job later from the International tab in your career.'}
+            </p>
           </div>
 
           <div className="setup-field">

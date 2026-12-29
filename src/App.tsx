@@ -35,6 +35,8 @@ import type {
   TrainingDay,
 } from './game/types';
 import { applySquadsToCareer, setActiveSquads } from './game/live';
+import { worldCupPending } from './game/international';
+import { hasSavedDraft } from './game/draft';
 import { AppShell } from './components/AppShell';
 import { ControlPanel } from './components/ControlPanel';
 import { useLiveFeed } from './components/LiveData';
@@ -51,6 +53,8 @@ import { SeasonPage } from './pages/SeasonPage';
 import { ClubPage } from './pages/ClubPage';
 import { LicensingPage } from './pages/LicensingPage';
 import { MatchdayPage } from './pages/MatchdayPage';
+import { InternationalPage } from './pages/InternationalPage';
+import { DraftPage } from './pages/DraftPage';
 import { PAGE_TO_SCREEN, SCREEN_MAP, isAreaId, type ScreenId } from './navigation';
 import {
   loadPrefs,
@@ -77,6 +81,8 @@ export default function App() {
   const [prefsTab, setPrefsTab] = useState<'display' | 'shortcuts' | 'bookmarks'>('display');
   const [matchdayIntent, setMatchdayIntent] = useState<'next' | 'last'>('next');
   const [matchLocked, setMatchLocked] = useState(false);
+  const [draftOpen, setDraftOpen] = useState(false);
+  const [hasDraft, setHasDraft] = useState<boolean>(() => hasSavedDraft());
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const toastId = useRef(1);
   const liveFeed = useLiveFeed();
@@ -152,7 +158,7 @@ export default function App() {
     );
   }, [liveFeed, notify]);
 
-  const handleStart = useCallback((input: { clubId: string; leagueId: LeagueId; managerName: string }) => {
+  const handleStart = useCallback((input: { clubId: string; leagueId: LeagueId; managerName: string; nationId?: string | null }) => {
     const next = createCareer(input);
     saveCareer(next);
     setSavedCareer(next);
@@ -310,8 +316,26 @@ export default function App() {
   }, []);
 
   const handleStartNextSeason = useCallback(() => {
+    if (careerRef.current && worldCupPending(careerRef.current)) {
+      notify('Your World Cup is still in progress. Finish it from the International screen before starting the next season.', 'error');
+      return;
+    }
     setCareer((prev) => (prev ? startNextSeason(prev) : prev));
     setMatchdayIntent('next');
+  }, [notify]);
+
+  const handleIntlChange = useCallback(
+    (next: Career, toast?: string, tone: ToastTone = 'success') => {
+      setCareer(next);
+      if (toast) notify(toast, tone);
+    },
+    [notify],
+  );
+
+  const handleDraftExit = useCallback(() => {
+    setDraftOpen(false);
+    setMatchLocked(false);
+    setHasDraft(hasSavedDraft());
   }, []);
 
   const handleUpgrade = useCallback(
@@ -387,7 +411,17 @@ export default function App() {
   if (!career) {
     return (
       <>
-        <TitlePage savedCareer={savedCareer} onStart={handleStart} onContinue={handleContinue} />
+        {draftOpen ? (
+          <DraftPage onExit={handleDraftExit} onLock={setMatchLocked} />
+        ) : (
+          <TitlePage
+            savedCareer={savedCareer}
+            onStart={handleStart}
+            onContinue={handleContinue}
+            onOpenDraft={() => setDraftOpen(true)}
+            hasDraft={hasDraft}
+          />
+        )}
         {toastStack}
       </>
     );
@@ -487,9 +521,19 @@ export default function App() {
         )}
         {screen === 'club/office' && <ClubPage career={career} onUpgrade={handleUpgrade} notify={notify} />}
         {screen === 'club/competitions' && (
-          <SeasonPage career={career} onStartNextSeason={handleStartNextSeason} notify={notify} />
+          <SeasonPage career={career} onStartNextSeason={handleStartNextSeason} onOpenWorldCup={() => navigate('international/world-cup')} notify={notify} />
         )}
         {screen === 'club/licensing' && <LicensingPage />}
+        {(screen === 'international/team' || screen === 'international/training' || screen === 'international/world-cup') && (
+          <InternationalPage
+            key={screen}
+            view={screen === 'international/team' ? 'team' : screen === 'international/training' ? 'training' : 'world-cup'}
+            career={career}
+            onChange={handleIntlChange}
+            notify={notify}
+            onLock={setMatchLocked}
+          />
+        )}
         {screen === 'matchday' && (
           <MatchdayPage
             career={career}

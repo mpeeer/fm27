@@ -10,6 +10,7 @@ import {
   roundDateIso,
 } from '../game/career';
 import { formatDateLong, formatDateShort, ordinal } from '../game/format';
+import { worldCupPending } from '../game/international';
 import { teamName, teamShortName } from '../game/player';
 import type { Career, LeagueId } from '../game/types';
 import { Crest, LeagueLogo } from '../components/Crest';
@@ -18,6 +19,7 @@ import { Avatar, FormDot } from '../components/PlayerVisuals';
 interface SeasonPageProps {
   career: Career;
   onStartNextSeason: () => void;
+  onOpenWorldCup: () => void;
   notify: (message: string, tone?: 'success' | 'error' | 'info') => void;
 }
 
@@ -29,7 +31,8 @@ function roundToShow(career: Career, leagueId: LeagueId): number {
   return complete ? rounds - 1 : Math.min(career.round, rounds - 1);
 }
 
-export function SeasonPage({ career, onStartNextSeason, notify }: SeasonPageProps) {
+export function SeasonPage({ career, onStartNextSeason, onOpenWorldCup, notify }: SeasonPageProps) {
+  const wcPending = worldCupPending(career);
   const [viewLeague, setViewLeague] = useState<LeagueId>(career.leagueId);
   const [selectedRound, setSelectedRound] = useState<number>(() => roundToShow(career, career.leagueId));
   const table = getStandings(career, viewLeague);
@@ -94,21 +97,33 @@ export function SeasonPage({ career, onStartNextSeason, notify }: SeasonPageProp
             <p>
               {teamName(career.userTeamId)} finished <strong>{userPos > 0 ? ordinal(userPos) : '—'}</strong> with <strong>{userRow?.points ?? 0} points</strong> in the {LEAGUES[career.leagueId].name}.
               Prize money and the board review are in Messages. Starting the next season ages players, runs contract expiries, promotes academy graduates and generates a fresh fixture list.
+              {wcPending ? ' Your World Cup campaign is under way: finish it from the International screen before the next season can begin.' : ''}
             </p>
           </div>
           <div className="season-banner-action">
-            <button
-              className="btn btn-primary btn-lg"
-              onClick={() => {
-                onStartNextSeason();
-                setViewLeague(career.leagueId);
-                setSelectedRound(0);
-                notify(`Season ${career.seasonYear + 1}/${String(career.seasonYear + 2).slice(2)} begins. Pre-season is complete.`, 'success');
-              }}
-            >
-              Start {career.seasonYear + 1}/{String(career.seasonYear + 2).slice(2)} season
-            </button>
-            <span>Board confidence {career.board.confidence}%</span>
+            {wcPending ? (
+              <>
+                <button className="btn btn-primary btn-lg" onClick={onOpenWorldCup}>
+                  <Trophy size={17} /> World Cup in progress
+                </button>
+                <span>Play the World Cup before starting {career.seasonYear + 1}/{String(career.seasonYear + 2).slice(2)}</span>
+              </>
+            ) : (
+              <>
+                <button
+                  className="btn btn-primary btn-lg"
+                  onClick={() => {
+                    onStartNextSeason();
+                    setViewLeague(career.leagueId);
+                    setSelectedRound(0);
+                    notify(`Season ${career.seasonYear + 1}/${String(career.seasonYear + 2).slice(2)} begins. Pre-season is complete.`, 'success');
+                  }}
+                >
+                  Start {career.seasonYear + 1}/{String(career.seasonYear + 2).slice(2)} season
+                </button>
+                <span>Board confidence {career.board.confidence}%</span>
+              </>
+            )}
           </div>
         </section>
       )}

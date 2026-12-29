@@ -301,15 +301,20 @@ function makeContributions(
   return { scorers, assists };
 }
 
-export function simulateAiFixture(career: Career, fixture: Fixture, rng: RNG = Math.random): MatchResult {
-  const home = profileForTeam(career, fixture.homeTeamId);
-  const away = profileForTeam(career, fixture.awayTeamId);
+/** Off-screen result between any two sides whose profiles and players are already known. */
+export function simulateFixtureBetween(
+  players: Record<string, Player>,
+  fixture: Fixture,
+  home: TeamProfile,
+  away: TeamProfile,
+  rng: RNG = Math.random,
+): MatchResult {
   const xgHome = expectedXg(home.att + 2.5, away.def + 2, 1.45);
   const xgAway = expectedXg(away.att, home.def + 2, 1.15);
   const homeGoals = Math.min(7, poisson(xgHome, rng));
   const awayGoals = Math.min(7, poisson(xgAway, rng));
-  const homeContrib = makeContributions(fixture.homeTeamId, home.playerIds, career.players, homeGoals, rng);
-  const awayContrib = makeContributions(fixture.awayTeamId, away.playerIds, career.players, awayGoals, rng);
+  const homeContrib = makeContributions(fixture.homeTeamId, home.playerIds, players, homeGoals, rng);
+  const awayContrib = makeContributions(fixture.awayTeamId, away.playerIds, players, awayGoals, rng);
   return {
     fixtureId: fixture.id,
     leagueId: fixture.leagueId,
@@ -323,6 +328,34 @@ export function simulateAiFixture(career: Career, fixture: Fixture, rng: RNG = M
   };
 }
 
+export function simulateAiFixture(career: Career, fixture: Fixture, rng: RNG = Math.random): MatchResult {
+  const home = profileForTeam(career, fixture.homeTeamId);
+  const away = profileForTeam(career, fixture.awayTeamId);
+  return simulateFixtureBetween(career.players, fixture, home, away, rng);
+}
+
+/** Penalty shootout between two sides, weighted by overall strength. Always returns a winner. */
+export function resolvePenalties(homeOverall: number, awayOverall: number, rng: RNG = Math.random): { home: number; away: number } {
+  const homeChance = clamp(0.74 + (homeOverall - awayOverall) * 0.006, 0.6, 0.9);
+  const awayChance = clamp(0.74 + (awayOverall - homeOverall) * 0.006, 0.6, 0.9);
+  let home = 0;
+  let away = 0;
+  for (let i = 0; i < 5; i += 1) {
+    if (rng() < homeChance) home += 1;
+    if (rng() < awayChance) away += 1;
+  }
+  let guard = 0;
+  while (home === away && guard < 15) {
+    guard += 1;
+    const homeScored = rng() < homeChance;
+    const awayScored = rng() < awayChance;
+    if (homeScored) home += 1;
+    if (awayScored) away += 1;
+  }
+  if (home === away) home += 1;
+  return { home, away };
+}
+
 function emptyStats(possession: number, passAccuracy: number): TeamStats {
   return { possession, shots: 0, onTarget: 0, xG: 0, passAccuracy, fouls: 0, corners: 0 };
 }
@@ -333,13 +366,38 @@ function passingBonus(passing: PassingStyle): number {
   return 0;
 }
 
-export function createLiveMatch(career: Career, fixture: Fixture, preTalkId: 'calm' | 'believe' | 'attack'): LiveMatch {
+export type PreTalkId = 'calm' | 'believe' | 'attack';
+
+export interface LiveMatchSetup {
+  fixture: Fixture;
+  userTeamId: string;
+  user: TeamProfile;
+  opp: TeamProfile;
+  userPassing: PassingStyle;
+  players: Record<string, Player>;
+  preTalkId: PreTalkId;
+}
+
+export function createLiveMatch(career: Career, fixture: Fixture, preTalkId: PreTalkId): LiveMatch {
   const userSide: Side = fixture.homeTeamId === career.userTeamId ? 'home' : 'away';
   const oppTeamId = userSide === 'home' ? fixture.awayTeamId : fixture.homeTeamId;
-  const user = userProfile(career);
-  const opp = profileForTeam(career, oppTeamId);
+  return createLiveMatchFor({
+    fixture,
+    userTeamId: career.userTeamId,
+    user: userProfile(career),
+    opp: profileForTeam(career, oppTeamId),
+    userPassing: career.tactics.passing,
+    players: career.players,
+    preTalkId,
+  });
+}
+
+/** Live match for any competition (clubs, national teams, Shuffle Draft) from prepared profiles. */
+export function createLiveMatchFor(setup: LiveMatchSetup): LiveMatch {
+  const { fixture, userTeamId, user, opp, userPassing, players, preTalkId } = setup;
+  const userSide: Side = fixture.homeTeamId === userTeamId ? 'home' : 'away';
   const talk = PRE_MATCH_TALKS.find((t) => t.id === preTalkId) ?? PRE_MATCH_TALKS[1];
-  const starters = user.playerIds.map((id) => career.players[id]).filter((p): p is Player => Boolean(p));
+  const starters = user.playerIds.map((id) => players[id]).filter((p): p is Player => Boolean(p));
   const moraleBoost = (average(starters.map((p) => p.morale), 70) - 72) * 0.035;
 
   let uAtt = user.att + talk.att + moraleBoost;
@@ -368,8 +426,8 @@ export function createLiveMatch(career: Career, fixture: Fixture, preTalkId: 'ca
 
   const xgHome = expectedXg(homeAtt, awayDef, 1.45);
   const xgAway = expectedXg(awayAtt, homeDef, 1.15);
-  const homePassingBonus = userSide === 'home' ? passingBonus(career.tactics.passing) : passingBonus(opp.tactic.passing);
-  const awayPassingBonus = userSide === 'away' ? passingBonus(career.tactics.passing) : passingBonus(opp.tactic.passing);
+  const homePassingBonus = userSide === 'home' ? passingBonus(userPassing) : passingBonus(opp.tactic.passing);
+  const awayPassingBonus = userSide === 'away' ? passingBonus(userPassing) : passingBonus(opp.tactic.passing);
   const homePoss = Math.round(clamp(50 + (homeMid - awayMid) * 1.35 + homePassingBonus + 1.5, 28, 72));
   const homePass = Math.round(clamp(77 + (homeMid - 70) * 0.35 + homePassingBonus, 62, 93));
   const awayPass = Math.round(clamp(77 + (awayMid - 70) * 0.35 + awayPassingBonus, 62, 93));
