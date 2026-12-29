@@ -34,8 +34,10 @@ import type {
   Tactics,
   TrainingDay,
 } from './game/types';
+import { applySquadsToCareer, setActiveSquads } from './game/live';
 import { AppShell } from './components/AppShell';
 import { ControlPanel } from './components/ControlPanel';
+import { useLiveFeed } from './components/LiveData';
 import { PreferencesDialog } from './components/PreferencesDialog';
 import { TitlePage } from './pages/TitlePage';
 import { HomePage } from './pages/HomePage';
@@ -77,12 +79,25 @@ export default function App() {
   const [matchLocked, setMatchLocked] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const toastId = useRef(1);
+  const liveFeed = useLiveFeed();
+  const careerRef = useRef(career);
+  const savedCareerRef = useRef(savedCareer);
+
+  useEffect(() => {
+    careerRef.current = career;
+  }, [career]);
+
+  useEffect(() => {
+    savedCareerRef.current = savedCareer;
+  }, [savedCareer]);
 
   useEffect(() => {
     if (career) {
       saveCareer(career);
+    } else if (savedCareer) {
+      saveCareer(savedCareer);
     }
-  }, [career]);
+  }, [career, savedCareer]);
 
   useEffect(() => {
     savePrefs(prefs);
@@ -104,6 +119,38 @@ export default function App() {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 3800);
   }, []);
+
+  // Live data: when the feed delivers a new version, refresh the real players in the
+  // open career without a reload.
+  useEffect(() => {
+    if (!liveFeed) return;
+    setActiveSquads(liveFeed.squads);
+    const active = careerRef.current;
+    if (!active) return;
+    const result = applySquadsToCareer(active, liveFeed.squads);
+    if (result.changed === 0) return;
+    careerRef.current = result.career;
+    setCareer(result.career);
+    notify(
+      `Live data: ${result.changed} real player${result.changed === 1 ? '' : 's'} refreshed in your squads.`,
+      'success',
+    );
+  }, [liveFeed, notify]);
+
+  // With no career open, keep the saved career on the title screen up to date instead.
+  useEffect(() => {
+    if (!liveFeed || careerRef.current) return;
+    const saved = savedCareerRef.current;
+    if (!saved) return;
+    const result = applySquadsToCareer(saved, liveFeed.squads);
+    if (result.changed === 0) return;
+    savedCareerRef.current = result.career;
+    setSavedCareer(result.career);
+    notify(
+      `Live data: ${result.changed} real player${result.changed === 1 ? '' : 's'} refreshed in your saved career.`,
+      'success',
+    );
+  }, [liveFeed, notify]);
 
   const handleStart = useCallback((input: { clubId: string; leagueId: LeagueId; managerName: string }) => {
     const next = createCareer(input);
@@ -319,8 +366,31 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [career, prefsOpen, prefs.shortcuts, prefs.landing, matchLocked, navigate, openPrefs]);
 
+  // Toasts also show on the title screen, where the saved career can be refreshed by live data.
+  const toastStack = (
+    <div className="toast-stack" aria-live="polite">
+      {toasts.map((toast) => {
+        const Icon = toast.tone === 'success' ? CheckCircle2 : toast.tone === 'error' ? AlertCircle : Info;
+        return (
+          <div className={`toast toast-${toast.tone}`} key={toast.id}>
+            <Icon size={17} />
+            <span>{toast.message}</span>
+            <button className="toast-close" onClick={() => dismissToast(toast.id)} aria-label="Dismiss notification">
+              <X size={14} />
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+
   if (!career) {
-    return <TitlePage savedCareer={savedCareer} onStart={handleStart} onContinue={handleContinue} />;
+    return (
+      <>
+        <TitlePage savedCareer={savedCareer} onStart={handleStart} onContinue={handleContinue} />
+        {toastStack}
+      </>
+    );
   }
 
   const unreadCount = career.inbox.filter((m) => !m.read).length;
@@ -439,20 +509,7 @@ export default function App() {
         onClose={() => setPrefsOpen(false)}
       />
 
-      <div className="toast-stack" aria-live="polite">
-        {toasts.map((toast) => {
-          const Icon = toast.tone === 'success' ? CheckCircle2 : toast.tone === 'error' ? AlertCircle : Info;
-          return (
-            <div className={`toast toast-${toast.tone}`} key={toast.id}>
-              <Icon size={17} />
-              <span>{toast.message}</span>
-              <button className="toast-close" onClick={() => dismissToast(toast.id)} aria-label="Dismiss notification">
-                <X size={14} />
-              </button>
-            </div>
-          );
-        })}
-      </div>
+      {toastStack}
     </>
   );
 }

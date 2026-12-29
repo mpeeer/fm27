@@ -3,7 +3,8 @@ import { ArrowRight, CheckCircle2, CirclePlay, FileCheck2, SlidersHorizontal, Us
 import { CLUB_MAP, LEAGUES, clubsForLeague, totalRoundsFor } from '../game/data';
 import { teamName, teamShortName } from '../game/player';
 import type { Career, LeagueId } from '../game/types';
-import { Crest, MiniMark } from '../components/Crest';
+import { Crest, LeagueLogo, MiniMark } from '../components/Crest';
+import { LiveBadge } from '../components/LiveData';
 import { LicensingPage } from './LicensingPage';
 
 interface TitlePageProps {
@@ -86,6 +87,7 @@ export function TitlePage({ savedCareer, onStart, onContinue }: TitlePageProps) 
           </span>
         </button>
         <div className="title-nav-right">
+          <LiveBadge />
           <span className="title-edition">2027/28 season</span>
           <button className="title-link" onClick={() => setShowLicensing(true)}>
             <FileCheck2 size={15} /> Licensing hub
@@ -105,7 +107,7 @@ export function TitlePage({ savedCareer, onStart, onContinue }: TitlePageProps) 
           <p className="title-tagline">Run the club. Own the matchday.</p>
           <p className="title-lede">
             Build a squad, set the press and make the call from the dugout. Football 27 is a complete club management
-            game with the Premier League and the Women’s Super League, real players, live 2D matchdays and original crest artwork.
+            game with the Premier League and the Women’s Super League, real players, live 2D matchdays and official club crests.
           </p>
 
           {savedCareer && (
@@ -155,7 +157,7 @@ export function TitlePage({ savedCareer, onStart, onContinue }: TitlePageProps) 
               <span className="feature-icon"><FileCheck2 size={19} /></span>
               <div>
                 <strong>Real clubs and players</strong>
-                <p>Premier League and WSL squads, with original crest artwork and a full data register.</p>
+                <p>Premier League and WSL squads, with official club crests and a full data register.</p>
               </div>
             </div>
           </div>
@@ -181,6 +183,9 @@ export function TitlePage({ savedCareer, onStart, onContinue }: TitlePageProps) 
                   }}
                   aria-pressed={leagueId === lg}
                 >
+                  <span className="league-toggle-logo">
+                    <LeagueLogo leagueId={lg} height={17} />
+                  </span>
                   <strong>{LEAGUES[lg].name}</strong>
                   <span>{clubsForLeague(lg).length} clubs · {totalRoundsFor(lg)} matchdays</span>
                 </button>
@@ -240,12 +245,12 @@ export function TitlePage({ savedCareer, onStart, onContinue }: TitlePageProps) 
           <button className="btn btn-primary btn-lg setup-start" onClick={handleStart} disabled={!managerName.trim()}>
             {savedCareer ? 'Start new career' : 'Start your career'} <ArrowRight size={18} />
           </button>
-          <p className="setup-foot">Autosaves on this device. No account needed. Real 2026/27 squads; ratings are game estimates; crests are original artwork.</p>
+          <p className="setup-foot">Autosaves on this device. No account needed. Real 2026/27 squads; ratings are game estimates; club crests are official badges used for identification.</p>
         </section>
       </main>
 
       <footer className="title-footer">
-        <span>Football 27 is an independent, unaffiliated football management game. Real club and player names are used for identification only; all crests are original artwork.</span>
+        <span>Football 27 is an independent, unaffiliated football management game. Real club and player names, crests and logos are used for identification only.</span>
         <button className="title-link" onClick={() => setShowLicensing(true)}>
           Read the licence register
         </button>

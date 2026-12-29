@@ -34,7 +34,7 @@ import { formatDateLong, formatDateShort, moneyShort, ordinal, wageText } from '
 import { playerOverall, teamName, teamShortName } from '../game/player';
 import { profileForTeam, userProfile, userTeamRating } from '../game/match';
 import type { Career, PageId, Player } from '../game/types';
-import { Crest } from '../components/Crest';
+import { Crest, LeagueLogo } from '../components/Crest';
 import { FormDot } from '../components/PlayerVisuals';
 import { TILE_CHOICES, type TilePrefs } from '../preferences';
 
@@ -302,7 +302,10 @@ export function HomePage({ career, onNavigate, onOpenInbox, onOpenLastMatch, til
       <div className="panel-head">
         <div>
           <h2>League table</h2>
-          <p className="panel-sub">{league.name}</p>
+          <p className="panel-sub panel-sub-logo">
+            <LeagueLogo leagueId={career.leagueId} height={13} />
+            <span>{league.name}</span>
+          </p>
         </div>
         <div className="panel-head-tools">
           <TileSwap

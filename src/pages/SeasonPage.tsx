@@ -12,7 +12,7 @@ import {
 import { formatDateLong, formatDateShort, ordinal } from '../game/format';
 import { teamName, teamShortName } from '../game/player';
 import type { Career, LeagueId } from '../game/types';
-import { Crest } from '../components/Crest';
+import { Crest, LeagueLogo } from '../components/Crest';
 import { Avatar, FormDot } from '../components/PlayerVisuals';
 
 interface SeasonPageProps {
@@ -55,6 +55,10 @@ export function SeasonPage({ career, onStartNextSeason, notify }: SeasonPageProp
         <div>
           <p className="eyebrow">Season</p>
           <h1>{career.seasonYear}/{String(career.seasonYear + 1).slice(2)} season</h1>
+          <div className="league-brand-chip">
+            <LeagueLogo leagueId={viewLeague} height={16} />
+            <span>{league.name}</span>
+          </div>
           <p className="page-sub">{league.tagline}</p>
         </div>
         <div className="league-switch" role="group" aria-label="Choose league to view">

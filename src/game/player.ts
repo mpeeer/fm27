@@ -10,7 +10,7 @@ import {
   WOMEN_FIRST_NAMES,
   groupForPosition,
 } from './data';
-import { REAL_SQUADS } from './squads';
+import { squadsForNewCareer } from './live';
 import { clamp, roundTo } from './format';
 import type { AttrKey, LeagueId, Player, PositionCode, ScoutRegion } from './types';
 
@@ -231,7 +231,7 @@ export function generateSquad(
   idPrefix: string,
 ): Player[] {
   const teamId = `${clubId}__${leagueId}`;
-  const seeds = REAL_SQUADS[clubId] ?? [];
+  const seeds = squadsForNewCareer()[clubId] ?? [];
   const players: Player[] = [];
   SQUAD_TEMPLATE.forEach((entry, index) => {
     const seed = seeds[index];

@@ -1,12 +1,27 @@
 import { useState } from 'react';
 import { ArrowLeft, BadgeCheck, Box, Code2, FileCheck2, Info, Scale, ShieldCheck } from 'lucide-react';
-import { CLUBS_BY_LEAGUE, LEAGUES, LEAGUE_IDS } from '../game/data';
-import { Crest } from '../components/Crest';
+import { CLUBS_BY_LEAGUE, CREST_FILES, LEAGUES, LEAGUE_IDS } from '../game/data';
+import { Crest, LeagueLogo } from '../components/Crest';
 
 type LicenceTab = 'register' | 'software' | 'charter';
 
-const OFFICIAL_LOGOS = 0;
 const TOTAL_CLUBS = LEAGUE_IDS.reduce((count, id) => count + CLUBS_BY_LEAGUE[id].length, 0);
+const UNIQUE_CRESTS = new Set(Object.values(CREST_FILES)).size;
+const LEAGUE_LOGOS = LEAGUE_IDS.length;
+
+// Women's clubs whose crest file is also used by another club (their parent club).
+const CREST_USE = new Map<string, number>();
+for (const id of LEAGUE_IDS) {
+  for (const club of CLUBS_BY_LEAGUE[id]) {
+    const file = CREST_FILES[club.id];
+    if (file) CREST_USE.set(file, (CREST_USE.get(file) ?? 0) + 1);
+  }
+}
+const SHARED_WOMEN_CLUBS = CLUBS_BY_LEAGUE.women
+  .filter((club) => (CREST_USE.get(CREST_FILES[club.id] ?? '') ?? 0) > 1)
+  .map((club) => club.name);
+const listNames = (names: string[]) =>
+  names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 
 const SOFTWARE_NOTICES = [
   { name: 'React 19', use: 'Interface library', licence: 'MIT', note: 'Copyright Meta Platforms, Inc. and affiliates.' },
@@ -41,10 +56,11 @@ export function LicensingPage({ standalone = false, onBack }: LicensingPageProps
       <div className="page-head">
         <div>
           <p className="eyebrow"><Scale size={15} /> Licensing hub</p>
-          <h1>Real names. Original artwork.</h1>
+          <h1>Real names. Real crests.</h1>
           <p className="page-sub">
-            Football 27 uses real Premier League and Women’s Super League clubs and real player names, with original
-            crests drawn in code. This register lists what the game uses, how it was made and what it does not claim.
+            Football 27 uses real Premier League and Women’s Super League clubs and players, with official club crests
+            and league logos for identification. This register lists what the game uses, where it comes from and what
+            it does not claim.
           </p>
         </div>
         <div className="licence-stamp">
@@ -63,14 +79,14 @@ export function LicensingPage({ standalone = false, onBack }: LicensingPageProps
           <small>{CLUBS_BY_LEAGUE.men.length} Premier League · {CLUBS_BY_LEAGUE.women.length} Women’s Super League</small>
         </div>
         <div className="licence-summary-item">
-          <span>Leagues</span>
-          <strong>{LEAGUE_IDS.length}</strong>
-          <small>Premier League and Women’s Super League</small>
+          <span>Official club crests</span>
+          <strong>{UNIQUE_CRESTS}</strong>
+          <small>Used for identification · shared where a club has one crest</small>
         </div>
         <div className="licence-summary-item">
-          <span>Official badges or logos used</span>
-          <strong>{OFFICIAL_LOGOS}</strong>
-          <small>Every crest is original artwork</small>
+          <span>League logos</span>
+          <strong>{LEAGUE_LOGOS}</strong>
+          <small>Premier League and Women’s Super League</small>
         </div>
         <div className="licence-summary-item">
           <span>Open-source notices</span>
@@ -98,8 +114,8 @@ export function LicensingPage({ standalone = false, onBack }: LicensingPageProps
               <div>
                 <h2>Competition register</h2>
                 <p className="panel-sub">
-                  Competition names are real and used for identification only. No official logos, typefaces, trophies or
-                  broadcast graphics are included.
+                  Competition names and logos are real and used for identification only. The Premier League and Women’s
+                  Super League logos are trademarks of their owners and are not covered by the project’s MIT licence.
                 </p>
               </div>
               <span className="tag tag-cleared"><BadgeCheck size={13} /> {LEAGUE_IDS.length} real names</span>
@@ -109,12 +125,14 @@ export function LicensingPage({ standalone = false, onBack }: LicensingPageProps
                 const league = LEAGUES[id];
                 return (
                   <div className="register-card register-league" key={id}>
-                    <div className="register-league-mark">{id === 'men' ? 'M' : 'W'}</div>
+                    <div className="register-league-mark">
+                      <LeagueLogo leagueId={id} height={26} />
+                    </div>
                     <div className="register-card-body">
                       <span className="cert-id">Ref. FM27-LG-{id.toUpperCase()}</span>
                       <h3>{league.name}</h3>
                       <p>{league.tagline}</p>
-                      <span className="register-scope">Scope: real competition name · no official branding</span>
+                      <span className="register-scope">Scope: real competition name · official logo for identification</span>
                     </div>
                     <span className="cleared-pill">Real name</span>
                   </div>
@@ -135,7 +153,7 @@ export function LicensingPage({ standalone = false, onBack }: LicensingPageProps
                       {id === 'men'
                         ? `The ${clubs.length} Premier League clubs of 2026/27. Club names, nicknames, home grounds and colours are real.`
                         : `The ${clubs.length} Women’s Super League clubs of 2026/27. Club names, nicknames, home grounds and colours are real.`}{' '}
-                      Every crest is an original vector drawing made for this project, not an official badge.
+                      Every club shows its official crest for identification only.
                     </p>
                   </div>
                   <span className="tag tag-cleared"><BadgeCheck size={13} /> {clubs.length} clubs</span>
@@ -151,10 +169,10 @@ export function LicensingPage({ standalone = false, onBack }: LicensingPageProps
                         <h3>{club.name}</h3>
                         <p>{club.nickname} · {club.city} · {club.stadium}</p>
                         <span className="register-scope">
-                          Scope: real club name · original crest artwork
+                          Scope: real club name · official club crest
                         </span>
                       </div>
-                      <span className="cleared-pill">Original crest</span>
+                      <span className="cleared-pill">Official crest</span>
                     </div>
                   ))}
                 </div>
@@ -163,14 +181,47 @@ export function LicensingPage({ standalone = false, onBack }: LicensingPageProps
           })}
 
           <div className="panel">
+            <div className="panel-head">
+              <div>
+                <h2>Crest and logo sources</h2>
+                <p className="panel-sub">
+                  Official crests and league logos come from the competitions’ public image services and Wikipedia. They
+                  are shown for identification only and stay the property of their owners.
+                </p>
+              </div>
+              <span className="tag"><Info size={13} /> Trademarks of their owners</span>
+            </div>
+            <div className="licence-notes-grid">
+              <div className="licence-note">
+                <h3>Premier League badge service</h3>
+                <p>
+                  The crests of the {CLUBS_BY_LEAGUE.men.length} Premier League clubs, West Ham United Women,
+                  Birmingham City Women and Charlton Athletic Women, and the shared crests of the{' '}
+                  {SHARED_WOMEN_CLUBS.length} Women’s Super League clubs that use their parent club’s badge (
+                  {listNames(SHARED_WOMEN_CLUBS)}) are the official club badges published by the Premier League
+                  (resources.premierleague.com).
+                </p>
+              </div>
+              <div className="licence-note">
+                <h3>Other crests and league logos</h3>
+                <p>
+                  The London City Lionesses crest and the Premier League logo come from Wikipedia. The Women’s Super
+                  League logo comes from the official WSL website (wslfootball.com). The game redraws a club badge in
+                  code only when its crest image cannot load.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="panel">
             <p className="licence-fineprint">
-              Club names, nicknames, home grounds, colours and player names are real and are used for identification
-              only. Football 27 is not affiliated with, sponsored by or endorsed by the Premier League, the Women’s
-              Super League, any club, player, league or data provider. All crests are original vector drawings made for
-              this project and are not copies of official badges. Squads start from public 2026/27 first-team lists and
-              are carried into a fictional 2027/28 season; ratings, wages, contracts, potential and development are game
-              data, not official statistics. Initial free agents, academy graduates, scouting prospects and annual
-              squad refills are generated players.
+              Club names, nicknames, home grounds, colours, player names, club crests and league logos are real and are
+              used for identification only. All club crests and league logos remain the trademarks of their respective
+              clubs and leagues and are not covered by the project’s MIT licence. Football 27 is not affiliated with,
+              sponsored by or endorsed by the Premier League, the Women’s Super League, any club, player, league or data
+              provider. Squads start from public 2026/27 first-team lists and are carried into a fictional 2027/28
+              season; ratings, wages, contracts, potential and development are game data, not official statistics.
+              Initial free agents, academy graduates, scouting prospects and annual squad refills are generated players.
             </p>
           </div>
         </div>
@@ -246,8 +297,9 @@ export function LicensingPage({ standalone = false, onBack }: LicensingPageProps
               <h2>Real clubs, real competitions</h2>
               <p>
                 Football 27 names {TOTAL_CLUBS} real clubs: the {CLUBS_BY_LEAGUE.men.length} Premier League clubs and the{' '}
-                {CLUBS_BY_LEAGUE.women.length} Women’s Super League clubs of 2026/27. Competition names, club names, nicknames, home grounds and colours are facts used for
-                identification. No official badge, logo, trophy, typeface or broadcaster graphic is included.
+                {CLUBS_BY_LEAGUE.women.length} Women’s Super League clubs of 2026/27. Competition names, club names, nicknames, home grounds, colours, club
+                crests and league logos are real and used for identification. All crests and logos stay the property of
+                their owners.
               </p>
             </article>
             <article className="charter-card">
@@ -255,28 +307,28 @@ export function LicensingPage({ standalone = false, onBack }: LicensingPageProps
               <h2>Real player names, game ratings</h2>
               <p>
                 First-team squads start from public 2026/27 squad lists, with real names, shirt numbers, ages and
-                nationalities. Overall ratings, attributes, wages, contracts, morale and development are set by the
-                game’s own model for a fictional 2027/28 season. Initial free agents, academy graduates, scouting
-                prospects and annual squad refills are generated players.
+                nationalities, and refresh from the game’s live data feed. Overall ratings, attributes, wages, contracts,
+                morale and development are set by the game’s own model for a fictional 2027/28 season. Initial free
+                agents, academy graduates, scouting prospects and annual squad refills are generated players.
               </p>
             </article>
             <article className="charter-card">
               <span className="charter-icon"><Code2 size={22} /></span>
-              <h2>Original crests, kits and code</h2>
+              <h2>Official crests, original code</h2>
               <p>
-                Crests are drawn live with code from six geometric badge shapes and eight field patterns, then coloured
-                from each club’s own palette. They are original artwork, not official badges. No third-party logo files,
-                photographs or badges are embedded. The only bundled typefaces are Barlow Condensed and Manrope, used
-                under the SIL Open Font License and listed in the open-source notices.
+                Club crests and league logos are official marks used for identification only. They are not part of the
+                MIT licence, and the game’s code-drawn badges appear only as a fallback when a crest image cannot load.
+                The interface, game code and other artwork are original to the project. The bundled typefaces are
+                Barlow Condensed and Manrope, used under the SIL Open Font License and listed in the open-source notices.
               </p>
             </article>
             <article className="charter-card">
               <span className="charter-icon"><Scale size={22} /></span>
               <h2>Code and game licence</h2>
               <p>
-                The Football 27 codebase and original vector art are published under the MIT License, © 2026 mpeeer.
-                You may run, study, change and share the project. Third-party packages stay under their own licences
-                listed in the open-source notices.
+                The Football 27 codebase and original artwork are published under the MIT License, © 2026 mpeeer. You
+                may run, study, change and share the project. Club crests, league logos and third-party packages are not
+                covered by that licence and stay under their owners’ terms.
               </p>
             </article>
           </div>
@@ -287,14 +339,15 @@ export function LicensingPage({ standalone = false, onBack }: LicensingPageProps
               <p>
                 Football 27 is an independent, unaffiliated project. It is not connected to, sponsored by or endorsed
                 by the Premier League, the Women’s Super League, the Football Association, any club, player, manager,
-                sponsor, broadcaster, data provider or game publisher. Club and player names are used for identification
-                only, and no official branding is claimed or implied.
+                sponsor, broadcaster, data provider or game publisher. Club and player names, crests and logos are used
+                for identification only, and no official endorsement is claimed or implied.
               </p>
             </div>
           </div>
           <div className="charter-callout">
-            <strong>In plain terms:</strong> real club and player names, original badges and artwork, and game ratings
-            that are our own estimates. Football 27 is not an official licensed football product.
+            <strong>In plain terms:</strong> real club and player names, official club crests and league logos used for
+            identification, original code, and game ratings that are our own estimates. Football 27 is not an official
+            licensed football product.
           </div>
         </div>
       )}

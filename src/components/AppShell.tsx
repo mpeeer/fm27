@@ -29,7 +29,8 @@ import {
   type ScreenId,
 } from '../navigation';
 import type { Prefs } from '../preferences';
-import { Crest, MiniMark } from './Crest';
+import { Crest, LeagueLogo, MiniMark } from './Crest';
+import { LiveBadge } from './LiveData';
 import { useFocusTrap } from './useFocusTrap';
 
 interface AppShellProps {
@@ -213,7 +214,10 @@ export function AppShell({
               <Crest club={club} size={28} />
               <div>
                 <strong>{club.shortName}</strong>
-                <span>{league.shortName} · {career.seasonYear}/{String(career.seasonYear + 1).slice(2)}</span>
+                <span className="club-chip-meta">
+                  <LeagueLogo leagueId={career.leagueId} height={11} />
+                  {league.shortName} · {career.seasonYear}/{String(career.seasonYear + 1).slice(2)}
+                </span>
               </div>
             </div>
           </div>
@@ -373,6 +377,7 @@ export function AppShell({
             })}
           </nav>
           <div className="subbar-tools">
+            <LiveBadge />
             <span className="subbar-date">
               <CalendarDays size={14} />
               <span>{dateLabel}</span>
