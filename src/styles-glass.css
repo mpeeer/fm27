@@ -4355,3 +4355,140 @@ input[type='range']::-moz-range-thumb {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ---------- Official crests, league logos and live data ---------- */
+
+.crest-img {
+  object-fit: contain;
+  flex-shrink: 0;
+  max-width: 100%;
+  /* Responsive rules set only a width on .crest-svg; keep real crest images in a square box. */
+  aspect-ratio: 1 / 1;
+}
+
+.league-logo {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.club-chip-top .club-chip-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.panel-sub.panel-sub-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.league-brand-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 4px;
+  padding: 5px 11px 5px 9px;
+  border: 1px solid rgba(148, 170, 205, 0.28);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  color: #3d5378;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.league-toggle-logo {
+  display: flex;
+  align-items: center;
+  height: 20px;
+  margin-bottom: 2px;
+}
+
+.register-league-mark {
+  width: 78px;
+  height: 52px;
+  padding: 6px;
+  border: 1px solid rgba(148, 170, 205, 0.28);
+  background: #ffffff;
+  color: var(--ink);
+}
+
+.register-league-mark .league-logo {
+  width: auto;
+  max-width: 100%;
+  max-height: 34px;
+}
+
+/* Live data badge */
+
+.live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid rgba(148, 170, 205, 0.3);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.68);
+  color: #1e3a6e;
+  font-family: var(--font-body);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.live-badge:hover {
+  background: #ffffff;
+  border-color: rgba(37, 99, 235, 0.35);
+  color: var(--ink);
+}
+
+.live-badge small {
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.live-badge-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.16);
+}
+
+.live-live .live-badge-dot { animation: live-data-pulse 2.2s ease-in-out infinite; }
+.live-checking .live-badge-dot { background: #f59e0b; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.16); }
+.live-offline .live-badge-dot { background: #94a3b8; box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.18); }
+.live-offline { color: #64748b; }
+.live-badge-spin { animation: live-data-spin 0.9s linear infinite; }
+
+@keyframes live-data-pulse {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18); }
+  50% { box-shadow: 0 0 0 6px rgba(22, 163, 74, 0.04); }
+}
+
+@keyframes live-data-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 1320px) {
+  .live-badge small { display: none; }
+}
+
+@media (max-width: 700px) {
+  .title-nav-right { flex-wrap: wrap; justify-content: flex-end; }
+  .title-nav .live-badge small { display: none; }
+}
+
+@media (max-width: 480px) {
+  .live-badge { padding: 0 8px; gap: 5px; }
+  .live-badge-text { display: none; }
+}

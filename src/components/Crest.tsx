@@ -1,5 +1,6 @@
-import { useId } from 'react';
-import type { ClubBrand, CrestPattern, CrestShape } from '../game/types';
+import { useId, useEffect, useState } from 'react';
+import type { ClubBrand, CrestPattern, CrestShape, LeagueId } from '../game/types';
+import { subscribeLiveSync, useLiveAssets } from './LiveData';
 
 interface CrestProps {
   club: ClubBrand;
@@ -78,7 +79,8 @@ function Pattern({ pattern, secondary }: { pattern: CrestPattern; secondary: str
   );
 }
 
-export function Crest({ club, size = 44, className = '' }: CrestProps) {
+/** Original badge drawn in code. It shows when the official crest image is unavailable. */
+function DrawnCrest({ club, size = 44, className = '' }: CrestProps) {
   const uid = useId().replace(/:/g, '');
   const clipId = `crest-${club.id}-${uid}`;
   const { shape, pattern } = club.crest;
@@ -89,7 +91,7 @@ export function Crest({ club, size = 44, className = '' }: CrestProps) {
       width={size}
       height={size * 1.12}
       viewBox="0 0 64 72"
-      className={`crest-svg ${className}`}
+      className={`crest-svg ${className}`.trim()}
       role="img"
       aria-label={`${club.name} crest`}
     >
@@ -123,6 +125,65 @@ export function Crest({ club, size = 44, className = '' }: CrestProps) {
         )}
       </g>
     </svg>
+  );
+}
+
+/**
+ * Club crest. Shows the official club image from the live data feed; if that image
+ * cannot load, it falls back to the original badge drawn in code and tries the
+ * official image again after the next successful live data check.
+ */
+export function Crest({ club, size = 44, className = '' }: CrestProps) {
+  const { crests } = useLiveAssets();
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  useEffect(() => subscribeLiveSync(() => setFailedSrc(null)), []);
+  const src = crests[club.id];
+  if (src && failedSrc !== src) {
+    return (
+      <img
+        src={src}
+        width={size}
+        height={size}
+        className={`crest-svg crest-img ${className}`.trim()}
+        alt={`${club.name} crest`}
+        title={club.name}
+        draggable={false}
+        decoding="async"
+        onError={() => setFailedSrc(src)}
+      />
+    );
+  }
+  return <DrawnCrest club={club} size={size} className={className} />;
+}
+
+/** Official competition logo from the live data feed. */
+export function LeagueLogo({
+  leagueId,
+  height = 20,
+  className = '',
+}: {
+  leagueId: LeagueId;
+  height?: number;
+  className?: string;
+}) {
+  const { logos } = useLiveAssets();
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  useEffect(() => subscribeLiveSync(() => setFailedSrc(null)), []);
+  const src = logos[leagueId];
+  // Every league name is also shown as text, so a missing logo simply leaves the text.
+  if (!src || failedSrc === src) return null;
+  const label = leagueId === 'men' ? 'Premier League' : "Women's Super League";
+  return (
+    <img
+      src={src}
+      alt={`${label} logo`}
+      title={`${label} logo`}
+      className={`league-logo ${className}`.trim()}
+      style={{ height }}
+      draggable={false}
+      decoding="async"
+      onError={() => setFailedSrc(src)}
+    />
   );
 }
 

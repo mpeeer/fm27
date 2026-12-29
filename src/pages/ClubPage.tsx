@@ -118,7 +118,7 @@ export function ClubPage({ career, onUpgrade, notify }: ClubPageProps) {
             </div>
           </div>
           <p className="licence-inline">
-            Real club identity · Ref. FM27-CLB-{club.id.toUpperCase()} · Original crest artwork
+            Real club identity · Ref. FM27-CLB-{club.id.toUpperCase()} · Official club crest
           </p>
         </section>
 

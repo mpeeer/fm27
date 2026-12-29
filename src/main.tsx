@@ -16,9 +16,12 @@ import './styles-match.css';
 import './styles-responsive.css';
 import './styles-glass.css';
 import App from './App';
+import { LiveDataProvider } from './components/LiveData';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <LiveDataProvider>
+      <App />
+    </LiveDataProvider>
   </StrictMode>,
 );

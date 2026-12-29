@@ -3,8 +3,8 @@ import type { ClubBrand, LeagueId, LeagueInfo } from './types';
 /**
  * Real clubs for the 2026/27 season, used as the starting point for the game's
  * fictional 2027/28 campaign. Names, nicknames, home grounds and colours are real.
- * Every crest is original artwork drawn in code (see components/Crest.tsx), not a
- * copy of an official badge.
+ * Each club shows its official crest for identification only. The original badge
+ * drawn in code (see components/Crest.tsx) stays as a fallback when an image fails.
  */
 export const MEN_CLUBS: ClubBrand[] = [
   {
@@ -555,6 +555,61 @@ export const WOMEN_CLUBS: ClubBrand[] = [
     bio: 'West Ham’s women’s team, playing in claret and blue in east London.',
   },
 ];
+
+/**
+ * Official club crest files under public/crests. Women's teams use the same crest as
+ * their parent club; London City Lionesses have their own. Crests are used for
+ * identification only and remain the trademarks of their clubs.
+ */
+export const CREST_FILES: Record<string, string> = {
+  arsenal: 'crests/arsenal.svg',
+  'aston-villa': 'crests/aston-villa.svg',
+  bournemouth: 'crests/bournemouth.svg',
+  brentford: 'crests/brentford.svg',
+  brighton: 'crests/brighton.svg',
+  chelsea: 'crests/chelsea.svg',
+  coventry: 'crests/coventry.svg',
+  'crystal-palace': 'crests/crystal-palace.svg',
+  everton: 'crests/everton.svg',
+  fulham: 'crests/fulham.svg',
+  hull: 'crests/hull.svg',
+  ipswich: 'crests/ipswich.svg',
+  leeds: 'crests/leeds.svg',
+  liverpool: 'crests/liverpool.svg',
+  'man-city': 'crests/man-city.svg',
+  'man-united': 'crests/man-united.svg',
+  newcastle: 'crests/newcastle.svg',
+  'nottingham-forest': 'crests/nottingham-forest.svg',
+  sunderland: 'crests/sunderland.svg',
+  tottenham: 'crests/tottenham.svg',
+  'w-arsenal': 'crests/arsenal.svg',
+  'w-aston-villa': 'crests/aston-villa.svg',
+  'w-birmingham': 'crests/birmingham.svg',
+  'w-brighton': 'crests/brighton.svg',
+  'w-charlton': 'crests/charlton.svg',
+  'w-chelsea': 'crests/chelsea.svg',
+  'w-crystal-palace': 'crests/crystal-palace.svg',
+  'w-everton': 'crests/everton.svg',
+  'w-liverpool': 'crests/liverpool.svg',
+  'w-london-city': 'crests/london-city-lionesses.svg',
+  'w-man-city': 'crests/man-city.svg',
+  'w-man-united': 'crests/man-united.svg',
+  'w-tottenham': 'crests/tottenham.svg',
+  'w-west-ham': 'crests/west-ham.svg',
+};
+
+/** Official competition logo files under public/logos. */
+export const LEAGUE_LOGO_FILES: Record<LeagueId, string> = {
+  men: 'logos/premier-league.svg',
+  women: 'logos/womens-super-league.webp',
+};
+
+/** Resolve a file from public/ against the page base so sub-path hosting works. */
+export function assetUrl(path: string): string {
+  const clean = path.replace(/^\.?\//, '');
+  if (typeof document === 'undefined') return clean;
+  return new URL(clean, document.baseURI).toString();
+}
 
 export const CLUBS_BY_LEAGUE: Record<LeagueId, ClubBrand[]> = {
   men: MEN_CLUBS,
