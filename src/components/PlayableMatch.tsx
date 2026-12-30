@@ -42,22 +42,41 @@ interface HudState {
   lastGoal: ArcadeGoal | null;
 }
 
-const KEY_CHIPS: { keys: string; label: string }[] = [
+interface KeyChip {
+  keys: string;
+  label: string;
+  /** Mouse chips are hidden when the device has no fine pointer. */
+  mouse?: boolean;
+}
+
+const KEY_CHIPS: KeyChip[] = [
+  { keys: 'Mouse', label: 'Move', mouse: true },
   { keys: 'WASD / Arrows', label: 'Move' },
   { keys: 'Shift', label: 'Sprint' },
-  { keys: 'E', label: 'Pass / Tackle' },
+  { keys: 'Left click / E', label: 'Pass / Tackle', mouse: true },
+  { keys: 'Right click (hold)', label: 'Shoot and aim', mouse: true },
   { keys: 'Space (hold)', label: 'Shoot' },
   { keys: 'Up / Down + Space', label: 'Aim shot' },
-  { keys: 'Tab', label: 'Switch player' },
+  { keys: 'Middle click / Tab', label: 'Switch player', mouse: true },
   { keys: 'H', label: 'Controls' },
   { keys: 'Esc', label: 'Pause' },
 ];
 
 // The slim bar along the bottom shows only the four actions used every few seconds.
-const QUICK_CHIPS = KEY_CHIPS.filter((chip) => ['Move', 'Pass / Tackle', 'Shoot', 'Sprint'].includes(chip.label));
+const QUICK_CHIPS: KeyChip[] = [
+  { keys: 'Mouse / WASD', label: 'Move' },
+  { keys: 'Left click / E', label: 'Pass / Tackle' },
+  { keys: 'Right click / Space', label: 'Shoot' },
+  { keys: 'Shift', label: 'Sprint' },
+];
 
 const ROLE_LABEL: Record<string, string> = { GK: 'Goalkeeper', DEF: 'Defender', MID: 'Midfielder', FWD: 'Forward' };
 const CONTROLS_SEEN_KEY = 'f27.match.controlsSeen';
+// Mouse tuning: the player parks inside the steer dead zone, the pointer switches from keyboard after this travel,
+// and aiming uses the pointer's ground position six metres either side of the ball's lane for the two corners.
+const MOUSE_STEER_DEADZONE = 1.15;
+const MOUSE_SWITCH_DISTANCE = 6;
+const MOUSE_AIM_RANGE = 6;
 
 export function PlayableMatch({ initialState, homeClub, awayClub, homeName, awayName, onExit, onSimulateRest, onFullTime }: PlayableMatchProps) {
   const stateRef = useRef<ArcadeState>(initialState);
@@ -67,6 +86,16 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
   const keysRef = useRef({ up: false, down: false, left: false, right: false, sprint: false, shoot: false });
   const edgesRef = useRef({ pass: false, shootUp: false, switchPlayer: false });
   const touchRef = useRef({ x: 0, y: 0, sprint: false });
+  const mouseRef = useRef({
+    x: 0,
+    y: 0,
+    inside: false,
+    travel: 0,
+    mode: 'keyboard' as 'keyboard' | 'mouse',
+    shoot: false,
+    aimY: 0,
+    passPending: false,
+  });
   const pausedRef = useRef(false);
   const finishedRef = useRef(false);
   const glErrorRef = useRef(false);
@@ -101,6 +130,10 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
   const [touchMode] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window;
+  });
+  const [mouseCapable] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    return window.matchMedia?.('(any-pointer: fine)').matches ?? true;
   });
   const [stick, setStick] = useState({ x: 0, y: 0, active: false });
   const [touchHeld, setTouchHeld] = useState({ sprint: false, shoot: false });
@@ -231,6 +264,10 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
       if (nativeButtonKey(e)) return;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) e.preventDefault();
     };
+    const useKeys = () => {
+      mouseRef.current.mode = 'keyboard';
+      mouseRef.current.travel = 0;
+    };
     const down = (e: KeyboardEvent) => {
       const code = e.code;
       if (nativeButtonKey(e)) return;
@@ -259,11 +296,19 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
       }
       const k = keysRef.current;
       let handled = true;
-      if (code === 'ArrowUp' || code === 'KeyW') k.up = true;
-      else if (code === 'ArrowDown' || code === 'KeyS') k.down = true;
-      else if (code === 'ArrowLeft' || code === 'KeyA') k.left = true;
-      else if (code === 'ArrowRight' || code === 'KeyD') k.right = true;
-      else if (code === 'ShiftLeft' || code === 'ShiftRight') k.sprint = true;
+      if (code === 'ArrowUp' || code === 'KeyW') {
+        k.up = true;
+        useKeys();
+      } else if (code === 'ArrowDown' || code === 'KeyS') {
+        k.down = true;
+        useKeys();
+      } else if (code === 'ArrowLeft' || code === 'KeyA') {
+        k.left = true;
+        useKeys();
+      } else if (code === 'ArrowRight' || code === 'KeyD') {
+        k.right = true;
+        useKeys();
+      } else if (code === 'ShiftLeft' || code === 'ShiftRight') k.sprint = true;
       else if (code === 'Space') {
         // Space is the shoot button: hold to fill the power bar, release to shoot.
         if (!e.repeat) k.shoot = true;
@@ -286,12 +331,16 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
       else if (code === 'Space') {
         if (k.shoot) {
           k.shoot = false;
-          edgesRef.current.shootUp = true;
+          if (!mouseRef.current.shoot) edgesRef.current.shootUp = true;
         }
       }
     };
     const blur = () => {
       keysRef.current = { up: false, down: false, left: false, right: false, sprint: false, shoot: false };
+      const m = mouseRef.current;
+      m.shoot = false;
+      m.inside = false;
+      m.passPending = false;
     };
     const vis = () => {
       if (document.hidden) blur();
@@ -307,6 +356,92 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
       document.removeEventListener('visibilitychange', vis);
     };
   }, [setPause, closeControls]);
+
+  // Mouse: the pointer steers the controlled player; left, right and middle buttons mirror E, Space and Tab.
+  useEffect(() => {
+    const endShoot = (release: boolean) => {
+      const m = mouseRef.current;
+      if (!m.shoot) return;
+      m.shoot = false;
+      if (release && !keysRef.current.shoot) edgesRef.current.shootUp = true;
+    };
+    const move = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
+      const m = mouseRef.current;
+      const dx = e.clientX - m.x;
+      const dy = e.clientY - m.y;
+      m.x = e.clientX;
+      m.y = e.clientY;
+      const wrap = wrapRef.current;
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const onField = wrap !== null && el instanceof HTMLCanvasElement && wrap.contains(el);
+      if (onField || m.shoot) {
+        if (onField) m.inside = true;
+        // Only deliberate pointer movement while no direction key or stick is held hands control to the mouse,
+        // so a small bump while playing on the keyboard never makes the player chase the pointer.
+        const k = keysRef.current;
+        const t = touchRef.current;
+        const keysHeld = k.up || k.down || k.left || k.right;
+        const stickHeld = Math.abs(t.x) > 0.01 || Math.abs(t.y) > 0.01;
+        if (!m.shoot && !keysHeld && !stickHeld) {
+          m.travel += Math.hypot(dx, dy);
+          if (m.travel > MOUSE_SWITCH_DISTANCE) {
+            m.travel = 0;
+            m.mode = 'mouse';
+          }
+        } else if (!m.shoot) {
+          m.travel = 0;
+        }
+      } else {
+        m.inside = false;
+      }
+      // The right button was released outside the page: cancel the wind-up instead of firing a stray shot.
+      if (m.shoot && (e.buttons & 2) === 0) endShoot(false);
+    };
+    const up = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse' || e.button !== 2) return;
+      endShoot(true);
+    };
+    const cancel = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
+      endShoot(false);
+    };
+    const down = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
+      const wrap = wrapRef.current;
+      if (e.target instanceof HTMLCanvasElement && wrap?.contains(e.target)) return;
+      const m = mouseRef.current;
+      m.inside = false;
+      m.mode = 'keyboard';
+      m.travel = 0;
+    };
+    const leave = () => {
+      const m = mouseRef.current;
+      m.inside = false;
+      m.travel = 0;
+      m.shoot = false;
+    };
+    const contextMenu = (e: MouseEvent) => e.preventDefault();
+    const mouseDown = (e: MouseEvent) => {
+      if (e.button === 1 || e.button === 2) e.preventDefault();
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
+    window.addEventListener('pointerdown', down);
+    document.documentElement.addEventListener('mouseleave', leave);
+    window.addEventListener('contextmenu', contextMenu);
+    window.addEventListener('mousedown', mouseDown);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
+      window.removeEventListener('pointerdown', down);
+      document.documentElement.removeEventListener('mouseleave', leave);
+      window.removeEventListener('contextmenu', contextMenu);
+      window.removeEventListener('mousedown', mouseDown);
+    };
+  }, []);
 
   // Main loop: fixed-step simulation, interpolated 3D render, radar and adaptive resolution.
   useEffect(() => {
@@ -332,12 +467,43 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
 
       if (!frozen) {
         acc += dtReal;
-        // Ease the input vector so keyboard taps and stick moves become fluid arcs instead of sudden jerks.
+        // Ease the input vector so keyboard taps, stick moves and pointer moves become fluid arcs instead of sudden jerks.
         const k = keysRef.current;
         const t = touchRef.current;
-        const rawX = clamp((k.right ? 1 : 0) - (k.left ? 1 : 0) + t.x, -1, 1);
-        const rawY = clamp((k.down ? 1 : 0) - (k.up ? 1 : 0) + t.y, -1, 1);
+        const m = mouseRef.current;
+        const view = viewRef.current;
+        const keyX = (k.right ? 1 : 0) - (k.left ? 1 : 0);
+        const keyY = (k.down ? 1 : 0) - (k.up ? 1 : 0);
+        let rawX = clamp(keyX + t.x, -1, 1);
+        let rawY = clamp(keyY + t.y, -1, 1);
+        const chargingNow = k.shoot || m.shoot;
+        if (view && m.mode === 'mouse') {
+          // While charging, the pointer's lane across the pitch sets the aim relative to the ball, so either
+          // corner is reachable from anywhere (and in either camera). In open play he runs toward the pointer.
+          let hit: { x: number; y: number } | null = null;
+          if (chargingNow || (rawX === 0 && rawY === 0 && m.inside)) hit = view.pitchAt(m.x, m.y);
+          if (chargingNow && hit) m.aimY = clamp((hit.y - s.ball.y) / MOUSE_AIM_RANGE, -1, 1);
+          if (rawX === 0 && rawY === 0 && m.inside && hit) {
+            const ctrl = s.players.find((p) => p.id === s.controlledId);
+            if (ctrl) {
+              const dx = hit.x - ctrl.x;
+              const dy = hit.y - ctrl.y;
+              const d = Math.hypot(dx, dy);
+              // A small dead zone around the player lets the pointer park him instead of making him jitter.
+              if (d > MOUSE_STEER_DEADZONE) {
+                rawX = dx / d;
+                rawY = dy / d;
+              }
+            }
+          }
+        }
         const sm = smoothRef.current;
+        if (m.passPending) {
+          // A mouse pass uses the direction to the pointer at the click, not the eased movement vector.
+          sm.x = rawX;
+          sm.y = rawY;
+          m.passPending = false;
+        }
         const ease = 1 - Math.exp(-dtReal * (rawX === 0 && rawY === 0 ? 26 : 20));
         sm.x += (rawX - sm.x) * ease;
         sm.y += (rawY - sm.y) * ease;
@@ -355,9 +521,10 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
             dy: sm.y,
             sprint: k.sprint || t.sprint,
             pass: first && e.pass,
-            shootDown: k.shoot,
+            shootDown: k.shoot || m.shoot,
             shootUp: first && e.shootUp,
             switchPlayer: first && e.switchPlayer,
+            aimY: m.mode === 'mouse' ? m.aimY : undefined,
           };
           stepArcade(s, step, input, false);
           if (s.status === 'fulltime') break;
@@ -399,6 +566,7 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
         edgesRef.current.pass = false;
         edgesRef.current.shootUp = false;
         edgesRef.current.switchPlayer = false;
+        mouseRef.current.passPending = false;
         if (!glErrorRef.current) {
           smoothRef.current.x = 0;
           smoothRef.current.y = 0;
@@ -450,6 +618,28 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
     }
   }, []);
 
+  // Mouse buttons on the pitch: left = pass/tackle, middle = switch player, right = hold to charge a shot.
+  const onFieldPointerDown = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== 'mouse' || !(event.target instanceof HTMLCanvasElement)) return;
+    const m = mouseRef.current;
+    m.x = event.clientX;
+    m.y = event.clientY;
+    m.inside = true;
+    m.mode = 'mouse';
+    m.travel = 0;
+    if (event.button === 0) {
+      m.passPending = true;
+      edgesRef.current.pass = true;
+      event.preventDefault();
+    } else if (event.button === 1) {
+      edgesRef.current.switchPlayer = true;
+      event.preventDefault();
+    } else if (event.button === 2) {
+      m.shoot = true;
+      event.preventDefault();
+    }
+  }, []);
+
   const handleSimulateRest = () => {
     if (finishedRef.current) return;
     finishedRef.current = true;
@@ -477,6 +667,10 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
   const halfLengthLabel = s.half === 1 ? '1st half' : '2nd half';
   const showBanner = hud.status === 'goal' && hud.lastGoal;
   const showKickoff = hud.status === 'kickoff';
+  const keyChips = mouseCapable ? KEY_CHIPS : KEY_CHIPS.filter((chip) => !chip.mouse);
+  const controlsNote = mouseCapable
+    ? `Move the mouse to run toward the pointer. Left click passes or tackles. Hold right click to fill the power bar, move the pointer to aim, then release to shoot. On the keyboard, use WASD or arrows, E to pass, and hold Space to shoot with Up / Down to aim.${touchMode ? ' On a touch screen, use the left stick and the Sprint, Switch, Pass and Shoot buttons.' : ''}`
+    : 'Left stick moves. Sprint runs. Pass passes and tackles. Hold Shoot to fill the power bar, push the stick up or down to aim, then release.';
 
   const statRows: { label: string; home: number | string; away: number | string }[] = [
     { label: 'Possession', home: `${homePoss}%`, away: `${awayPoss}%` },
@@ -525,7 +719,7 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
         )}
       </div>
 
-      <div className="play-canvas-wrap" ref={wrapRef}>
+      <div className="play-canvas-wrap" ref={wrapRef} onPointerDown={onFieldPointerDown}>
         <div className="play-vignette" aria-hidden="true" />
 
         {showKickoff && (
@@ -552,7 +746,7 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
             <i>
               <b style={{ width: `${Math.round(hud.charge * 100)}%` }} />
             </i>
-            <span className="charge-aim">Aim ↑ ↓</span>
+            <span className="charge-aim">{touchMode ? 'Aim: stick ↑ ↓' : 'Aim: mouse / ↑ ↓'}</span>
           </div>
         )}
 
@@ -690,14 +884,14 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
               onPointerUp={() => {
                 if (keysRef.current.shoot) {
                   keysRef.current.shoot = false;
-                  edgesRef.current.shootUp = true;
+                  if (!mouseRef.current.shoot) edgesRef.current.shootUp = true;
                 }
                 setTouchHeld((h) => ({ ...h, shoot: false }));
               }}
               onPointerCancel={() => {
                 if (keysRef.current.shoot) {
                   keysRef.current.shoot = false;
-                  edgesRef.current.shootUp = true;
+                  if (!mouseRef.current.shoot) edgesRef.current.shootUp = true;
                 }
                 setTouchHeld((h) => ({ ...h, shoot: false }));
               }}
@@ -735,17 +929,13 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
             <span className="overlay-kicker">In-match view</span>
             <h2 className="overlay-title">How to play</h2>
             <div className="ctrl-grid">
-              {KEY_CHIPS.map((chip) => (
-                <span className="key-chip" key={chip.label}>
+              {keyChips.map((chip) => (
+                <span className="key-chip" key={chip.keys}>
                   <kbd>{chip.keys}</kbd> {chip.label}
                 </span>
               ))}
             </div>
-            <p className="overlay-text ctrl-note">
-              {touchMode
-                ? 'Left stick moves. Sprint runs. Pass passes and tackles. Hold Shoot to fill the power bar, push the stick up or down to aim, then release.'
-                : 'Hold Space to fill the power bar. While it fills, the player stops and Up or Down aims the shot. Release Space to shoot.'}
-            </p>
+            <p className="overlay-text ctrl-note">{controlsNote}</p>
             <button type="button" className="btn btn-primary btn-lg" onClick={closeControls} autoFocus>
               <Play size={18} /> {s.status === 'kickoff' ? 'Kick off' : 'Back to match'}
             </button>
@@ -774,8 +964,8 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
               </button>
             </div>
             <div className="pause-controls">
-              {KEY_CHIPS.map((chip) => (
-                <span className="key-chip" key={chip.label}>
+              {keyChips.map((chip) => (
+                <span className="key-chip" key={chip.keys}>
                   <kbd>{chip.keys}</kbd> {chip.label}
                 </span>
               ))}

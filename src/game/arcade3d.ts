@@ -667,6 +667,8 @@ export interface MatchView {
   setDpr(dpr: number): void;
   /** alpha is the position in the current fixed step (0..1); the view interpolates motion between steps. */
   render(state: ArcadeState, dt: number, now: number, alpha?: number, stepLen?: number): void;
+  /** Pitch point (x, y in metres from the top-left corner) under a screen position, or null if the ray misses the ground. */
+  pitchAt(clientX: number, clientY: number): { x: number; y: number } | null;
   dispose(): void;
 }
 
@@ -931,6 +933,26 @@ export function createMatchView(container: HTMLElement, kits: Kits): MatchView {
   const markerPos = new THREE.Vector3();
   const targetPos = new THREE.Vector3();
   const targetLook = new THREE.Vector3();
+  const picker = new THREE.Raycaster();
+  const pickNdc = new THREE.Vector2();
+  const pickHit = new THREE.Vector3();
+  const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+  const castPointer = (clientX: number, clientY: number): boolean => {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return false;
+    camera.updateMatrixWorld();
+    pickNdc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    picker.setFromCamera(pickNdc, camera);
+    return true;
+  };
+
+  const pitchAt = (clientX: number, clientY: number): { x: number; y: number } | null => {
+    if (disposed || !castPointer(clientX, clientY)) return null;
+    const hit = picker.ray.intersectPlane(groundPlane, pickHit);
+    if (!hit) return null;
+    return { x: hit.x + HALF_L, y: hit.z + HALF_W };
+  };
 
   const applyResolution = () => {
     renderer.setPixelRatio(clamp(dprBase, 0.6, 1.5));
@@ -1158,5 +1180,5 @@ export function createMatchView(container: HTMLElement, kits: Kits): MatchView {
       .catch(() => undefined);
   }
 
-  return { resize, setDpr, render, dispose };
+  return { resize, setDpr, render, pitchAt, dispose };
 }

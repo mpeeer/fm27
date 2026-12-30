@@ -152,6 +152,8 @@ export interface ArcadeInput {
   shootUp: boolean;
   /** Edge: switch player. */
   switchPlayer: boolean;
+  /** Optional shot aim override from -1 (far/top corner) to 1 (near/bottom corner), used by the mouse. */
+  aimY?: number;
 }
 
 export interface ArcadeState {
@@ -1431,20 +1433,22 @@ export function stepArcade(s: ArcadeState, dt: number, input: ArcadeInput, autoC
 
   // ---- User actions ----
   let owner = playerById(s, b.ownerId);
-  if (s.chargeActive && (!owner || !ctrl || owner.id !== ctrl.id || autoControl)) {
+  if (s.chargeActive && (!owner || !ctrl || owner.id !== ctrl.id || autoControl || (!input.shootDown && !input.shootUp))) {
     s.chargeActive = false;
     s.charge = 0;
   }
   if (active && ctrl) {
+    // Keyboard and touch aim up/down with the movement keys; the mouse supplies its own aim from the pointer.
+    const aimY = input.aimY !== undefined ? clamp(input.aimY, -1, 1) : clamp(input.dy, -1, 1);
     if (input.shootDown && owner && owner.id === ctrl.id) {
       s.chargeActive = true;
       s.charge = Math.min(1, s.charge + dt / 0.55);
-      // Aim follows the up/down keys live while the power bar fills.
-      s.userAimY = clamp(-input.dy, -1, 1);
+      // Aim follows the pointer, stick or up/down keys live while the power bar fills.
+      s.userAimY = aimY;
     }
     if (input.shootUp) {
       if (s.chargeActive && owner && owner.id === ctrl.id) {
-        s.userAimY = clamp(-input.dy, -1, 1);
+        s.userAimY = aimY;
         doShoot(s, ctrl, 0.35 + s.charge * 0.65, true);
       }
       s.chargeActive = false;

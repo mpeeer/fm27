@@ -364,9 +364,10 @@ export function MatchFlow({ career, fixture, prefs, onChangePrefs, onFormation, 
               </button>
             </div>
             <p className="pm-hint pm-controls-hint">
-              Move with WASD or the arrow keys. <b>Shift</b> sprints. <b>E</b> passes and also tackles when you do not have
-              the ball. Hold <b>Space</b> to fill the power bar, then release to shoot (aim with up and down). <b>Tab</b>{' '}
-              switches player. <b>H</b> shows the controls. <b>Esc</b> pauses.
+              Move with the mouse to run toward the pointer, or use WASD / arrow keys. <b>Left click</b> passes and tackles;
+              hold <b>Right click</b> to fill the power bar, move the pointer to aim, then release to shoot. <b>Shift</b>{' '}
+              sprints. <b>Middle click</b> switches player. On the keyboard, <b>E</b> passes, hold <b>Space</b> shoots (aim with
+              Up / Down), <b>Tab</b> switches player, <b>H</b> shows the controls, and <b>Esc</b> pauses.
             </p>
           </div>
 
