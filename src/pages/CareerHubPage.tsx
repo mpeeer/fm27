@@ -1,14 +1,19 @@
-import type { CSSProperties } from 'react';
-import { ArrowRight, CalendarDays, CirclePlay, Star, Trophy, Users, Wallet } from 'lucide-react';
+import { useState, type CSSProperties } from 'react';
+import { ArrowRight, CalendarDays, CirclePlay, Megaphone, Star, Trophy, Users, Wallet } from 'lucide-react';
 import { CLUB_MAP, LEAGUES, totalRoundsFor } from '../game/data';
 import {
+  CHAT_OPTIONS,
+  PRESS_OPTIONS,
+  chatMoraleEffect,
   getClub,
   getStandings,
   getTopScorers,
   getUserFixture,
   getUserResults,
   getUserPosition,
+  moraleEffectText,
   opponentForFixture,
+  pressEffects,
   roundDateIso,
   userPlayers,
   wageRoom,
@@ -25,6 +30,8 @@ interface CareerHubPageProps {
   onNavigate: (screen: ScreenId) => void;
   onPlay: (fixture: Fixture) => void;
   onStartNextSeason: () => void;
+  onAnswerPress: (choiceId: string) => void;
+  onAnswerChat: (playerId: string, choiceId: string) => void;
 }
 
 function FormChips({ form }: { form: StandingRow['form'] }) {
@@ -44,7 +51,8 @@ function clubOfTeam(teamId: string) {
   return CLUB_MAP[teamId.split('__')[0]];
 }
 
-export function CareerHubPage({ career, onNavigate, onPlay, onStartNextSeason }: CareerHubPageProps) {
+export function CareerHubPage({ career, onNavigate, onPlay, onStartNextSeason, onAnswerPress, onAnswerChat }: CareerHubPageProps) {
+  const [chatPlayerId, setChatPlayerId] = useState('');
   const club = getClub(career);
   const league = LEAGUES[career.leagueId];
   const table = getStandings(career, career.leagueId);
@@ -64,6 +72,11 @@ export function CareerHubPage({ career, onNavigate, onPlay, onStartNextSeason }:
     .sort((a, b) => playerOverall(b) - playerOverall(a))
     .slice(0, 3);
   const isHome = fixture ? fixture.homeTeamId === career.userTeamId : false;
+  const pressOpen = !career.seasonComplete && career.media.lastRound !== career.round;
+  const chatOpen = !career.seasonComplete && career.media.lastChatRound !== career.round;
+  const chatSquad = squad.slice().sort((a, b) => playerOverall(b) - playerOverall(a));
+  const chatPlayer = chatSquad.find((p) => p.id === chatPlayerId) ?? chatSquad[0];
+  const savedChatPlayer = career.media.lastChatPlayerId ? career.players[career.media.lastChatPlayerId] : null;
   const heroStyle = {
     '--club-primary': club.colors.primary,
     '--club-secondary': club.colors.secondary,
@@ -172,6 +185,110 @@ export function CareerHubPage({ career, onNavigate, onPlay, onStartNextSeason }:
       )}
 
       <div className="hub-grid">
+        <section className={`panel press-panel${pressOpen ? '' : ' press-panel-done'}`}>
+          <header className="panel-head">
+            <h3>
+              <Megaphone size={16} /> Pre-match press
+            </h3>
+            <span className="press-round">{career.seasonComplete ? 'Season complete' : pressOpen ? 'Your call' : 'Done'}</span>
+          </header>
+          {pressOpen ? (
+            <>
+              <p className="press-question">
+                The media ask about <b>{oppClub ? oppClub.shortName : 'the next match'}</b>. What message do you give the squad?
+                Each answer shows its exact effect before you choose.
+              </p>
+              <div className="press-options">
+                {PRESS_OPTIONS.map((opt) => {
+                  const eff = pressEffects(career, opt);
+                  const tone = eff.moraleMin === 0 && eff.moraleMax === 0 ? 'eff-up' : eff.moraleMax > 0 || eff.moraleMin >= 0 ? 'eff-up' : 'eff-down';
+                  return (
+                    <button key={opt.id} type="button" className="press-option" onClick={() => onAnswerPress(opt.id)}>
+                      <span className="press-opt-text">
+                        <strong>“{opt.quote}”</strong>
+                        <small>{opt.label}</small>
+                      </span>
+                      <span className="press-effects">
+                        <i className={tone}>Morale {moraleEffectText(eff.moraleMin, eff.moraleMax)}</i>
+                        <i className={eff.board < 0 ? 'eff-down' : 'eff-up'}>
+                          Board {moraleEffectText(eff.board, eff.board)}
+                        </i>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <div className="press-result">
+              {career.seasonComplete ? (
+                <p>There is no press conference today. The season is over.</p>
+              ) : (
+                <>
+                  <p>{career.media.lastResult ?? 'No press duty before this match.'}</p>
+                  <span className="press-done-tag">Effect applied to the squad and the board</span>
+                </>
+              )}
+            </div>
+          )}
+        </section>
+
+        <section className={`panel press-panel chat-panel${chatOpen ? '' : ' press-panel-done'}`}>
+          <header className="panel-head">
+            <h3>
+              <Users size={16} /> Player chat
+            </h3>
+            <span className="press-round">{career.seasonComplete ? 'Season complete' : chatOpen ? 'Your call' : 'Done'}</span>
+          </header>
+          {chatOpen && chatPlayer ? (
+            <>
+              <p className="press-question">
+                Pick a player and a message. Each option shows the exact morale change for that player before you choose.
+              </p>
+              <label className="chat-pick">
+                <span>Talk to</span>
+                <select value={chatPlayer.id} onChange={(e) => setChatPlayerId(e.target.value)}>
+                  {chatSquad.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} · {p.position} · {playerOverall(p)} OVR · Morale {Math.round(p.morale)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="press-options">
+                {CHAT_OPTIONS.map((opt) => {
+                  const delta = chatMoraleEffect(career, chatPlayer.id, opt);
+                  return (
+                    <button key={opt.id} type="button" className="press-option" onClick={() => onAnswerChat(chatPlayer.id, opt.id)}>
+                      <span className="press-opt-text">
+                        <strong>“{opt.line}”</strong>
+                        <small>{opt.label}</small>
+                      </span>
+                      <span className="press-effects">
+                        <i className={delta < 0 ? 'eff-down' : 'eff-up'}>
+                          Morale {delta > 0 ? '+' : ''}
+                          {delta}
+                        </i>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <div className="press-result">
+              {career.seasonComplete ? (
+                <p>There is no player chat today. The season is over.</p>
+              ) : (
+                <>
+                  <p>{career.media.lastChatResult ?? 'No player chat before this match.'}</p>
+                  <span className="press-done-tag">Morale effect applied to {savedChatPlayer?.name ?? 'the player'}</span>
+                </>
+              )}
+            </div>
+          )}
+        </section>
+
         <section className="panel">
           <header className="panel-head">
             <h3>

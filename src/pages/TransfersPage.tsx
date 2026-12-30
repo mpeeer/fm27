@@ -1,16 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeftRight, Banknote, Handshake, Search, Users, Wallet } from 'lucide-react';
 import { MAX_SQUAD, groupForPosition } from '../game/data';
 import { getAskingPrice, userPlayers, wageRoom } from '../game/career';
 import { playerOverall, teamShortName, wageDemand } from '../game/player';
 import { moneyShort } from '../game/format';
-import type { Career, Player } from '../game/types';
+import type { Career, NegotiationOffer, Player } from '../game/types';
+import { NegotiationModal } from '../components/NegotiationModal';
 import { CLUB_MAP } from '../game/data';
 import { Crest } from '../components/Crest';
 
 interface TransfersPageProps {
   career: Career;
-  onSign: (playerId: string, fee: number, source: 'market' | 'freeAgent') => void;
+  onBeginNegotiation: (playerId: string) => void;
+  onSubmitOffer: (playerId: string, offer: NegotiationOffer, source: 'market' | 'freeAgent') => void;
 }
 
 type Tab = 'market' | 'freeAgent';
@@ -34,13 +36,27 @@ function ovrTier(ovr: number): string {
   return 'bronze';
 }
 
-export function TransfersPage({ career, onSign }: TransfersPageProps) {
+export function TransfersPage({ career, onBeginNegotiation, onSubmitOffer }: TransfersPageProps) {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('market');
   const [group, setGroup] = useState<GroupFilter>('ALL');
   const [sort, setSort] = useState<SortMode>('rating');
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(PAGE_SIZE);
   const squad = userPlayers(career);
+
+  // The negotiation modal closes when a deal is agreed (the talks record is removed).
+  useEffect(() => {
+    if (selectedId && !career.negotiations[selectedId]) setSelectedId(null);
+  }, [career, selectedId]);
+
+  const openTalks = (player: Player) => {
+    onBeginNegotiation(player.id);
+    setSelectedId(player.id);
+  };
+  const selected = selectedId ? career.players[selectedId] : null;
+  const selectedNeg = selectedId ? career.negotiations[selectedId] : undefined;
+  const selectedSource: 'market' | 'freeAgent' = selected?.teamId ? 'market' : 'freeAgent';
 
   const market = useMemo(
     () =>
@@ -177,6 +193,7 @@ export function TransfersPage({ career, onSign }: TransfersPageProps) {
             const club = p.teamId ? CLUB_MAP[p.teamId.split('__')[0]] : null;
             const fee = tab === 'market' ? getAskingPrice(p) : 0;
             const demand = wageDemand(p);
+            const talk = career.negotiations[p.id];
             return (
               <article className="tf-row" key={p.id}>
                 <div className={`ovr-badge tier-${ovrTier(ovr)}`}>
@@ -188,6 +205,11 @@ export function TransfersPage({ career, onSign }: TransfersPageProps) {
                   <small>
                     {p.age} yrs · {p.nationality} · {p.teamId ? teamShortName(p.teamId) : 'Free agent'}
                   </small>
+                  {talk && (
+                    <small className={`tf-talk-tag${talk.status === 'collapsed' ? ' is-collapsed' : ''}`}>
+                      {talk.status === 'collapsed' ? 'Talks broken down' : `Talks open · tension ${talk.tension}/100`}
+                    </small>
+                  )}
                 </div>
                 <div className="tf-club">
                   {club ? (
@@ -212,10 +234,10 @@ export function TransfersPage({ career, onSign }: TransfersPageProps) {
                   <small>{moneyShort(demand)}/wk</small>
                 </div>
                 <button
-                  className="btn btn-primary btn-sm tf-sign"
-                  onClick={() => onSign(p.id, fee, tab === 'market' ? 'market' : 'freeAgent')}
+                  className={`btn btn-primary btn-sm tf-sign${talk ? ' is-open' : ''}`}
+                  onClick={() => openTalks(p)}
                 >
-                  Sign
+                  {talk ? (talk.status === 'collapsed' ? 'Reopen talks' : 'Resume talks') : 'Negotiate'}
                 </button>
               </article>
             );
@@ -229,6 +251,19 @@ export function TransfersPage({ career, onSign }: TransfersPageProps) {
             Show more players ({visible.length - shown.length} left)
           </button>
         </div>
+      )}
+
+      {selected && selectedNeg && (
+        <NegotiationModal
+          key={`${selected.id}-${selectedNeg.status === 'collapsed' ? 'collapsed' : 'open'}`}
+          career={career}
+          player={selected}
+          source={selectedSource}
+          negotiation={selectedNeg}
+          onBegin={onBeginNegotiation}
+          onSubmit={onSubmitOffer}
+          onClose={() => setSelectedId(null)}
+        />
       )}
     </div>
   );

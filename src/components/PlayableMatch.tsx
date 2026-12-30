@@ -55,7 +55,7 @@ interface KeyChip {
 const KEY_CHIPS: KeyChip[] = [
   { keys: 'Mouse', label: 'Move', mouse: true },
   { keys: 'WASD / Arrows', label: 'Move' },
-  { keys: 'Shift', label: 'Sprint' },
+  { keys: 'Shift', label: 'Sprint / trigger run' },
   { keys: 'Left click / E', label: 'Pass / Tackle', mouse: true },
   { keys: 'Right click (hold)', label: 'Shoot and aim', mouse: true },
   { keys: 'Space (hold)', label: 'Shoot' },
@@ -735,8 +735,8 @@ export function PlayableMatch({
   const showKickoff = hud.status === 'kickoff';
   const keyChips = mouseCapable ? KEY_CHIPS : KEY_CHIPS.filter((chip) => !chip.mouse);
   const controlsNote = mouseCapable
-    ? `Move the mouse to run toward the pointer. Left click passes or tackles. Hold right click to fill the power bar, move the pointer to aim, then release to shoot. On the keyboard, use WASD or arrows, E to pass, and hold Space to shoot and aim with the arrow keys or mouse. Press C or use the camera button to change the view.${touchMode ? ' On a touch screen, use the left stick and the Sprint, Switch, Pass and Shoot buttons.' : ''}`
-    : 'Left stick moves. Sprint runs. Pass passes and tackles. Hold Shoot to fill the power bar, push the stick to aim, then release. Use the camera button to change the view.';
+    ? `Move the mouse to run toward the pointer. Left click passes, or tackles when the other team has the ball. Team-mates hold their shape and jockey until you switch to them and tackle. Hold right click to fill the power bar, move the pointer to aim, then release to shoot. On the keyboard, use WASD or arrows, E to pass or tackle, and hold Space to shoot and aim with the arrow keys or mouse. With the ball, hold Shift to send a team-mate on a forward run. Press C or use the camera button to change the view.${touchMode ? ' On a touch screen, use the left stick and the Sprint, Switch, Pass and Shoot buttons. Pass tackles when you do not have the ball, and Sprint starts a team-mate run when you have it.' : ''}`
+    : 'Left stick moves. Sprint runs and, with the ball, sends a team-mate on a forward run. Pass passes, or tackles when you do not have the ball. Hold Shoot to fill the power bar, push the stick to aim, then release. Use the camera button to change the view.';
 
   const statRows: { label: string; home: number | string; away: number | string }[] = [
     { label: 'Possession', home: `${homePoss}%`, away: `${awayPoss}%` },

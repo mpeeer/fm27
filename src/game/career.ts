@@ -71,7 +71,9 @@ import type {
   LastTrainingReport,
   LeagueId,
   MatchReport,
+  MediaState,
   MessageType,
+  NegotiationOffer,
   Player,
   PositionCode,
   SeasonHistory,
@@ -83,6 +85,18 @@ import type {
 
 export const SAVE_KEY = 'football27-career-v1';
 export const CAREER_VERSION = 2;
+
+function emptyMedia(): MediaState {
+  return {
+    lastRound: null,
+    lastChoiceId: null,
+    lastResult: null,
+    lastChatRound: null,
+    lastChatPlayerId: null,
+    lastChatChoiceId: null,
+    lastChatResult: null,
+  };
+}
 
 function round1(n: number): number {
   return Math.round(n * 10) / 10;
@@ -335,6 +349,8 @@ export function createCareer(input: {
     lastMatchReport: null,
     captainId: captain,
     transferHistory: [],
+    negotiations: {},
+    media: emptyMedia(),
     seasonComplete: false,
     // Filled in below by createInternationalState once the player pools exist.
     international: {
@@ -423,6 +439,13 @@ export function loadCareer(): Career | null {
     const career = parsed as Career;
     // Saves made before international management existed gain the new state without a version bump.
     migrateInternational(career);
+    // Saves made before negotiations and media duties gain those sections too.
+    if (!career.negotiations) career.negotiations = {};
+    if (!career.media) career.media = emptyMedia();
+    career.media.lastChatRound ??= null;
+    career.media.lastChatPlayerId ??= null;
+    career.media.lastChatChoiceId ??= null;
+    career.media.lastChatResult ??= null;
     return career;
   } catch {
     return null;
@@ -710,6 +733,7 @@ export function signPlayer(
   fee: number,
   years: number,
   source: 'market' | 'freeAgent',
+  terms?: { wage?: number; bonus?: number; installments?: number },
 ): EngineResult {
   const player = career.players[playerId];
   if (!player) return { ok: false, message: 'That player no longer exists.' };
@@ -717,9 +741,12 @@ export function signPlayer(
   const squad = userPlayers(career);
   if (squad.length >= MAX_SQUAD) return { ok: false, message: `Your squad is full (${MAX_SQUAD} players). Sell or release someone first.` };
   const demand = wageDemand(player);
+  const offerWage = terms?.wage ?? demand;
+  const bonus = Math.max(0, Math.round(terms?.bonus ?? 0));
+  const installments = source === 'market' ? clamp(Math.round(terms?.installments ?? 0), 0, 3) : 0;
   const room = wageRoom(career);
-  if (demand > room) {
-    return { ok: false, message: `Your wage budget cannot cover ${player.name}'s ${moneyShort(demand)}/wk request. You have ${moneyShort(room)}/wk free.` };
+  if (offerWage > room) {
+    return { ok: false, message: `Your wage budget cannot cover ${player.name}'s ${moneyShort(offerWage)}/wk request. You have ${moneyShort(room)}/wk free.` };
   }
   let asking = 0;
   let sellerName = 'Free agent';
@@ -730,21 +757,21 @@ export function signPlayer(
     if (sellerSquad <= 16) return { ok: false, message: `${teamName(player.teamId)} will not sell. Their squad is already short.` };
     asking = getAskingPrice(player);
     sellerName = teamName(player.teamId);
-    if (fee < asking) return { ok: false, message: `${sellerName} want at least ${moneyShort(asking)} for ${player.name}.` };
-    if (fee > career.finances.transferBudget) {
-      return { ok: false, message: `Your transfer budget is ${moneyShort(career.finances.transferBudget)}. You cannot pay ${moneyShort(fee)}.` };
+    if (fee + bonus < asking) return { ok: false, message: `${sellerName} want at least ${moneyShort(asking)} for ${player.name}.` };
+    if (fee + bonus > career.finances.transferBudget) {
+      return { ok: false, message: `Your transfer budget is ${moneyShort(career.finances.transferBudget)}. You cannot pay ${moneyShort(fee + bonus)}.` };
     }
   } else if (!career.freeAgents.includes(playerId)) {
     return { ok: false, message: 'That player is not available as a free agent.' };
+  } else if (bonus > career.finances.transferBudget) {
+    return { ok: false, message: `Your transfer budget is ${moneyShort(career.finances.transferBudget)}. You cannot pay a ${moneyShort(bonus)} signing bonus.` };
   }
 
   const c = structuredClone(career);
   const p = c.players[playerId];
   const contractYears = clamp(Math.round(years), 1, 5);
   const oldTeamId = p.teamId;
-  if (source === 'market') {
-    c.finances.transferBudget -= fee;
-  }
+  c.finances.transferBudget -= fee + bonus;
   c.freeAgents = c.freeAgents.filter((id) => id !== playerId);
   p.teamId = c.userTeamId;
   p.leagueId = c.leagueId;
@@ -755,24 +782,347 @@ export function signPlayer(
     p.number = available;
   }
   p.contractYears = contractYears;
-  p.wage = demand;
-  p.morale = Math.max(80, p.morale);
+  p.wage = offerWage;
+  p.morale = Math.max(82, p.morale);
   p.fitness = 100;
   c.shortlist = c.shortlist.filter((id) => id !== playerId);
+  delete c.negotiations[playerId];
   c.transferHistory.unshift({
     playerId,
     playerName: p.name,
     type: 'in',
     fee,
     round: c.round,
+    bonus,
+    installments,
+    wage: offerWage,
     otherClubName: source === 'market' && oldTeamId ? teamName(oldTeamId) : 'Free agent',
   });
   addMessage(
     c,
     'transfer',
     `Deal done: ${p.name} signs`,
-    `${p.name} has joined ${teamName(c.userTeamId)} from ${sellerName} on a ${contractYears}-year contract.\n\n${source === 'market' ? `Fee: ${moneyShort(fee)}.` : 'Free transfer.'} Wages: ${moneyShort(p.wage)}/wk.\n\nThe ${p.age}-year-old is available for selection straight away.`,
+    `${p.name} has joined ${teamName(c.userTeamId)} from ${sellerName} on a ${contractYears}-year contract.\n\n${source === 'market' ? `Fee: ${moneyShort(fee)}${installments > 0 ? ` agreed over ${installments + 1} years` : ''}${bonus > 0 ? ` plus a ${moneyShort(bonus)} bonus` : ''}. The fee and bonus come out of this season's transfer budget.` : bonus > 0 ? `Signing bonus: ${moneyShort(bonus)} paid from this season's transfer budget.` : 'Free transfer.'} Wages: ${moneyShort(p.wage)}/wk.\n\nThe ${p.age}-year-old is available for selection straight away.`,
   );
+  c.updatedAt = Date.now();
+  return { ok: true, career: c };
+}
+
+// ---------- Live transfer negotiation ----------
+
+export interface NegotiationEvaluation {
+  isMarket: boolean;
+  asking: number;
+  demand: number;
+  fee: number;
+  bonus: number;
+  installments: number;
+  wage: number;
+  years: number;
+  wageRatio: number;
+  feeValue: number;
+  bonusCredit: number;
+  accepted: boolean;
+  overBudget: boolean;
+  overWage: boolean;
+  /** Transfer budget left after paying the fee and bonus now. Negative means short. */
+  budgetAfter: number;
+}
+
+/** Single source of truth for what the other side values in an offer and what it costs the buyer. */
+export function evaluateNegotiationOffer(
+  career: Career,
+  player: Player,
+  offer: NegotiationOffer,
+  source: 'market' | 'freeAgent',
+): NegotiationEvaluation {
+  const isMarket = source === 'market';
+  const asking = isMarket ? getAskingPrice(player) : 0;
+  const demand = wageDemand(player);
+  const fee = isMarket ? Math.max(0, Math.round(offer.fee)) : 0;
+  const bonus = Math.max(0, Math.round(offer.bonus));
+  const installments = isMarket ? clamp(Math.round(offer.installments), 0, 3) : 0;
+  const wage = Math.max(0, Math.round(offer.wage));
+  const years = clamp(Math.round(offer.years), 1, 5);
+  const wageRatio = wage / Math.max(1, demand);
+  // What the other side values: cash now counts in full, installments discount the fee, and a bonus
+  // counts for less than cash. The agent focuses on the weekly wage and counts a bonus as 10 weeks.
+  const feeValue = isMarket ? fee * (1 - 0.06 * installments) + bonus * 0.75 : 0;
+  const bonusCredit = bonus / Math.max(1, demand * 10);
+  const accepted = isMarket ? feeValue >= asking && wageRatio >= 0.95 : wageRatio + bonusCredit >= 0.95;
+  const overBudget = fee + bonus > career.finances.transferBudget;
+  const overWage = wage > wageRoom(career);
+  return {
+    isMarket,
+    asking,
+    demand,
+    fee,
+    bonus,
+    installments,
+    wage,
+    years,
+    wageRatio,
+    feeValue,
+    bonusCredit,
+    accepted,
+    overBudget,
+    overWage,
+    budgetAfter: career.finances.transferBudget - fee - bonus,
+  };
+}
+
+export function beginNegotiation(career: Career, playerId: string): EngineResult {
+  const player = career.players[playerId];
+  if (!player) return { ok: false, message: 'That player no longer exists.' };
+  if (player.teamId === career.userTeamId) return { ok: false, message: 'That player is already in your squad.' };
+  const isMarket = player.teamId !== null;
+  if (isMarket) {
+    if (player.leagueId !== career.leagueId) return { ok: false, message: 'That player is not in your league.' };
+    if (teamPlayers(career, player.teamId as string).length <= 16) {
+      return { ok: false, message: `${teamName(player.teamId as string)} will not sell. Their squad is already short.` };
+    }
+  } else if (!career.freeAgents.includes(playerId)) {
+    return { ok: false, message: 'That player is not available as a free agent.' };
+  }
+  const existing = career.negotiations[playerId];
+  if (existing && existing.status === 'open') return { ok: true, career };
+  if (userPlayers(career).length >= MAX_SQUAD) {
+    return { ok: false, message: `Your squad is full (${MAX_SQUAD} players). Sell or release someone first.` };
+  }
+  const asking = isMarket ? getAskingPrice(player) : 0;
+  const demand = wageDemand(player);
+  const c = structuredClone(career);
+  c.negotiations[playerId] = {
+    playerId,
+    round: 0,
+    tension: existing ? 52 : 28,
+    status: 'open',
+    fee: asking > 0 ? Math.max(50000, roundTo(asking * 0.9, 50000)) : 0,
+    bonus: 0,
+    installments: asking > 0 ? 1 : 0,
+    wage: Math.max(500, roundTo(demand * 0.92, 500)),
+    years: 3,
+    lastMessage: existing
+      ? 'Talks reopened. Both sides are back at the table.'
+      : 'Talks opened. Set your fee, bonuses and wage, then make an offer.',
+    updatedRound: c.round,
+  };
+  c.updatedAt = Date.now();
+  return { ok: true, career: c };
+}
+
+export function submitNegotiationOffer(
+  career: Career,
+  playerId: string,
+  offer: NegotiationOffer,
+  source: 'market' | 'freeAgent',
+): EngineResult {
+  const player = career.players[playerId];
+  if (!player) return { ok: false, message: 'That player no longer exists.' };
+  if (player.teamId === career.userTeamId) return { ok: false, message: 'That player is already in your squad.' };
+  const neg = career.negotiations[playerId];
+  if (!neg) return { ok: false, message: 'Open talks before you make an offer.' };
+  if (neg.status === 'collapsed') return { ok: false, message: 'Talks have broken down. Reopen talks to make a fresh start.' };
+  const isMarket = source === 'market';
+  const asking = isMarket ? getAskingPrice(player) : 0;
+  const demand = wageDemand(player);
+  const evaluation = evaluateNegotiationOffer(career, player, offer, source);
+  const { fee, bonus, installments, wage, years, wageRatio, feeValue, bonusCredit, accepted } = evaluation;
+  if (userPlayers(career).length >= MAX_SQUAD) {
+    return { ok: false, message: `Your squad is full (${MAX_SQUAD} players). Sell or release someone first.` };
+  }
+  if (isMarket) {
+    if (!player.teamId || player.leagueId !== career.leagueId) return { ok: false, message: 'That player is not in your league.' };
+    if (teamPlayers(career, player.teamId).length <= 16) {
+      return { ok: false, message: `${teamName(player.teamId)} will not sell. Their squad is already short.` };
+    }
+  } else if (player.teamId || !career.freeAgents.includes(playerId)) {
+    return { ok: false, message: 'That player is not available as a free agent.' };
+  }
+  if (wage <= 0) return { ok: false, message: 'Offer the player a weekly wage.' };
+  if (evaluation.overBudget) {
+    return {
+      ok: false,
+      message: `Your transfer budget is ${moneyShort(career.finances.transferBudget)}. You cannot pay ${moneyShort(fee + bonus)} in fee and bonuses.`,
+    };
+  }
+  if (evaluation.overWage) {
+    return {
+      ok: false,
+      message: `Your wage room is ${moneyShort(wageRoom(career))}/wk. You cannot offer ${moneyShort(wage)}/wk.`,
+    };
+  }
+  if (accepted) {
+    return signPlayer(career, playerId, fee, years, source, { wage, bonus, installments });
+  }
+
+  const sellerName = isMarket && player.teamId ? teamName(player.teamId) : `${player.name}'s agent`;
+  const wageShort = Math.max(0, 1 - wageRatio);
+  const valueShort = isMarket ? Math.max(0, 1 - feeValue / Math.max(1, asking)) : Math.max(0, 0.95 - (wageRatio + bonusCredit));
+  let pressure: number;
+  let msg: string;
+  if (isMarket) {
+    if (valueShort > 0.02 && wageShort > 0.05) {
+      pressure = 22 + valueShort * 35 + wageShort * 30;
+      msg = `${sellerName} and the agent are not close. The club value the package below their asking price, and the agent wants more than ${moneyShort(wage)}/wk.`;
+    } else if (valueShort > 0.05) {
+      pressure = 16 + valueShort * 55;
+      msg = `Offer rejected. ${sellerName} value the package below their ${moneyShort(asking)} asking price${installments > 0 ? ' because the fee is spread over installments' : ''}. Raise the fee or add a bonus.`;
+    } else if (wageShort > 0.05) {
+      pressure = 10 + wageShort * 80;
+      msg = `${sellerName} accept the fee, but ${player.name}'s agent wants closer to ${moneyShort(demand)}/wk.`;
+    } else {
+      pressure = 7;
+      msg = `So close. ${sellerName} want a little more on the fee or bonus to shake hands.`;
+    }
+  } else {
+    pressure = 18 + valueShort * 80;
+    msg = `${player.name}'s agent wants closer to ${moneyShort(demand)}/wk. Raise the wage or add a signing bonus.`;
+  }
+
+  const c = structuredClone(career);
+  const n = c.negotiations[playerId];
+  n.round += 1;
+  n.tension = clamp(Math.round(n.tension + pressure), 0, 100);
+  n.fee = fee;
+  n.bonus = bonus;
+  n.installments = installments;
+  n.wage = wage;
+  n.years = years;
+  n.updatedRound = c.round;
+  if (n.tension >= 100) {
+    n.status = 'collapsed';
+    n.lastMessage = `${sellerName} have walked away from the table. You can reopen talks later with a fresh offer.`;
+  } else {
+    n.lastMessage = msg;
+  }
+  c.updatedAt = Date.now();
+  return { ok: true, career: c };
+}
+
+// ---------- Media and morale ----------
+
+export interface PressOption {
+  id: string;
+  label: string;
+  quote: string;
+  morale: number;
+  board: number;
+}
+
+export const PRESS_OPTIONS: PressOption[] = [
+  { id: 'back', label: 'Back the group', quote: 'These players have my full trust.', morale: 3, board: -1 },
+  { id: 'focus', label: 'Stay focused', quote: 'We take it one match at a time.', morale: 1, board: 1 },
+  { id: 'stakes', label: 'Raise the stakes', quote: 'The fans deserve a big performance.', morale: -1, board: 3 },
+];
+
+export interface PressEffect {
+  /** Smallest and largest morale change any player in the squad will get, after the 20..99 limits. */
+  moraleMin: number;
+  moraleMax: number;
+  /** Board confidence change after the 15..98 limits. */
+  board: number;
+}
+
+function signed(n: number): string {
+  return n > 0 ? `+${n}` : `${n}`;
+}
+
+/** Exact changes the squad and board will see, so previews and results match the applied values. */
+export function pressEffects(career: Career, option: PressOption): PressEffect {
+  const deltas = userPlayers(career).map(
+    (p) => clamp(Math.round(p.morale + option.morale), 20, 99) - Math.round(p.morale),
+  );
+  const moraleMin = deltas.length ? Math.min(...deltas) : option.morale;
+  const moraleMax = deltas.length ? Math.max(...deltas) : option.morale;
+  const board = clamp(Math.round(career.board.confidence + option.board), 15, 98) - Math.round(career.board.confidence);
+  return { moraleMin, moraleMax, board };
+}
+
+export function moraleEffectText(min: number, max: number): string {
+  if (min === max) return min === 0 ? '0' : signed(min);
+  return `${signed(min)} to ${signed(max)}`;
+}
+
+export function answerPress(career: Career, choiceId: string): EngineResult {
+  if (career.seasonComplete) return { ok: false, message: 'The season is complete. There is no press conference today.' };
+  if (career.media.lastRound === career.round) {
+    return { ok: false, message: 'You have already spoken to the media before this match.' };
+  }
+  const option = PRESS_OPTIONS.find((o) => o.id === choiceId);
+  if (!option) return { ok: false, message: 'Choose an answer for the media.' };
+  const eff = pressEffects(career, option);
+  const c = structuredClone(career);
+  for (const p of userPlayers(c)) {
+    p.morale = clamp(Math.round(p.morale + option.morale), 20, 99);
+  }
+  c.board.confidence = clamp(Math.round(c.board.confidence + option.board), 15, 98);
+  const moraleValue = eff.moraleMin === eff.moraleMax ? eff.moraleMin : null;
+  const moraleText =
+    moraleValue === 0
+      ? 'Squad morale no change'
+      : moraleValue !== null
+        ? `Squad morale ${signed(moraleValue)}`
+        : `Squad morale ${moraleEffectText(eff.moraleMin, eff.moraleMax)}`;
+  const boardText = `board confidence ${eff.board === 0 ? 'no change' : signed(eff.board)}`;
+  c.media = {
+    ...c.media,
+    lastRound: c.round,
+    lastChoiceId: option.id,
+    lastResult: `${option.label}: “${option.quote}” — ${moraleText}, ${boardText}.`,
+  };
+  addMessage(
+    c,
+    'club',
+    'Pre-match press conference',
+    `You told the media: “${option.quote}”\n\n${moraleText}. ${boardText.charAt(0).toUpperCase()}${boardText.slice(1)}.`,
+  );
+  c.updatedAt = Date.now();
+  return { ok: true, career: c };
+}
+
+export interface ChatOption {
+  id: string;
+  label: string;
+  line: string;
+  morale: number;
+}
+
+export const CHAT_OPTIONS: ChatOption[] = [
+  { id: 'back', label: 'Back the player', line: 'Keep this up — you are setting the standard for the group.', morale: 3 },
+  { id: 'target', label: 'Set a clear target', line: 'Give me one big moment in the next match.', morale: 2 },
+  { id: 'calm', label: 'Keep the player calm', line: 'Stay patient. Your chance will come.', morale: 1 },
+];
+
+/** Exact morale change for one player from a chat option, after the 20..99 limits. */
+export function chatMoraleEffect(career: Career, playerId: string, option: ChatOption): number {
+  const p = career.players[playerId];
+  if (!p) return 0;
+  return clamp(Math.round(p.morale + option.morale), 20, 99) - Math.round(p.morale);
+}
+
+export function answerPlayerChat(career: Career, playerId: string, choiceId: string): EngineResult {
+  if (career.seasonComplete) return { ok: false, message: 'The season is complete. There is no player chat today.' };
+  if (career.media.lastChatRound === career.round) {
+    return { ok: false, message: 'You have already had a player chat before this match.' };
+  }
+  const player = career.players[playerId];
+  if (!player || player.teamId !== career.userTeamId) return { ok: false, message: 'Pick a player from your squad.' };
+  const option = CHAT_OPTIONS.find((o) => o.id === choiceId);
+  if (!option) return { ok: false, message: 'Choose a message for the player.' };
+  const delta = chatMoraleEffect(career, playerId, option);
+  const c = structuredClone(career);
+  const p = c.players[playerId];
+  p.morale = clamp(Math.round(p.morale + option.morale), 20, 99);
+  const effect = delta === 0 ? 'no change' : signed(delta);
+  c.media = {
+    ...c.media,
+    lastChatRound: c.round,
+    lastChatPlayerId: playerId,
+    lastChatChoiceId: option.id,
+    lastChatResult: `${player.name}: “${option.line}” — Morale ${effect}.`,
+  };
+  addMessage(c, 'club', 'Player chat', `You spoke with ${player.name}.\n\n“${option.line}”\n\nMorale ${effect}.`);
   c.updatedAt = Date.now();
   return { ok: true, career: c };
 }
@@ -1281,6 +1631,8 @@ export function startNextSeason(input: Career): Career {
   if (!input.seasonComplete) return input;
   // Any pending World Cup is settled automatically in onNextSeasonInternational below.
   const c = structuredClone(input);
+  c.negotiations = {};
+  c.media = emptyMedia();
   const rng = makeRng((Date.now() ^ hashString(`${c.manager.name}-${c.season}-next`)) >>> 0);
   const usedNames = new Set(Object.values(c.players).map((p) => p.name));
 
