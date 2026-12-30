@@ -387,7 +387,7 @@ export function MatchFlow({ career, fixture, prefs, onChangePrefs, onFormation, 
             <p className="pm-hint pm-controls-hint">
               Move with the mouse to run toward the pointer, or use WASD / arrow keys. <b>Left click</b> passes and tackles;
               hold <b>Right click</b> to fill the power bar, move the pointer to aim, then release to shoot. <b>Shift</b>{' '}
-              sprints. <b>Middle click</b> switches player. On the keyboard, <b>E</b> passes, hold <b>Space</b> shoots (aim with
+              sprints and, with the ball, sends a team-mate on a forward run. <b>Middle click</b> switches player. On the keyboard, <b>E</b> passes or tackles, hold <b>Space</b> shoots (aim with
               the arrow keys), <b>Tab</b> switches player, <b>C</b> changes camera, <b>H</b> shows the controls, and <b>Esc</b> pauses.
             </p>
           </div>

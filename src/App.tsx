@@ -1,6 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import {
+  answerPlayerChat,
+  answerPress,
+  autoPickUserLineup,
+  beginNegotiation,
   createCareer,
   finishMatchday,
   getSaleOffer,
@@ -8,13 +12,15 @@ import {
   saveCareer,
   sellPlayer,
   setFormation,
-  signPlayer,
   startNextSeason,
+  submitNegotiationOffer,
+  swapLineupSlots,
+  updateInstructions,
 } from './game/career';
 import { applySquadsToCareer, setActiveSquads } from './game/live';
 import { moneyShort } from './game/format';
 import { teamShortName } from './game/player';
-import type { Career, Fixture, FormationId, LeagueId, MatchReport } from './game/types';
+import type { Career, Fixture, FormationId, LeagueId, MatchReport, NegotiationOffer, Tactics } from './game/types';
 import { loadArcadePrefs, saveArcadePrefs, type ArcadePrefs } from './arcadePrefs';
 import { Shell } from './components/Shell';
 import { useLiveFeed } from './components/LiveData';
@@ -23,6 +29,7 @@ import { CareerHubPage } from './pages/CareerHubPage';
 import { SquadPage } from './pages/SquadPage';
 import { TransfersPage } from './pages/TransfersPage';
 import { LeaguePage } from './pages/LeaguePage';
+import { SigningReveal, type SigningRevealData } from './components/SigningReveal';
 import type { ScreenId } from './navigation';
 
 // The match flow and the 3D renderer load only when a fixture starts, so the title and career screens stay light.
@@ -42,6 +49,7 @@ export default function App() {
   const [matchFixture, setMatchFixture] = useState<Fixture | null>(null);
   const [prefs, setPrefs] = useState<ArcadePrefs>(() => loadArcadePrefs());
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [reveal, setReveal] = useState<SigningRevealData | null>(null);
   const toastId = useRef(1);
   const liveFeed = useLiveFeed();
   const careerRef = useRef(career);
@@ -112,6 +120,7 @@ export default function App() {
     saveCareer(next);
     setSavedCareer(next);
     setCareer(next);
+    setReveal(null);
     setScreen('hub');
     setMatchFixture(null);
   }, []);
@@ -119,6 +128,7 @@ export default function App() {
   const handleContinue = useCallback(() => {
     if (!savedCareer) return;
     setCareer(savedCareer);
+    setReveal(null);
     setScreen('hub');
     setMatchFixture(null);
   }, [savedCareer]);
@@ -129,6 +139,7 @@ export default function App() {
       setSavedCareer(career);
     }
     setCareer(null);
+    setReveal(null);
     setMatchFixture(null);
     setScreen('hub');
   }, [career]);
@@ -137,19 +148,87 @@ export default function App() {
     setCareer((prev) => (prev ? setFormation(prev, formationId) : prev));
   }, []);
 
-  const handleSign = useCallback(
-    (playerId: string, fee: number, source: 'market' | 'freeAgent') => {
-      if (!career) return;
-      const name = career.players[playerId]?.name ?? 'Player';
-      const result = signPlayer(career, playerId, fee, 3, source);
+  const handleSwapSlots = useCallback((slotA: string, slotB: string) => {
+    setCareer((prev) => (prev ? swapLineupSlots(prev, slotA, slotB) : prev));
+  }, []);
+
+  const handleAutoPick = useCallback(() => {
+    setCareer((prev) => (prev ? autoPickUserLineup(prev) : prev));
+  }, []);
+
+  const handleUpdateTactics = useCallback(
+    (patch: Partial<Pick<Tactics, 'mentality' | 'pressing' | 'tempo' | 'width' | 'passing'>>) => {
+      setCareer((prev) => (prev ? updateInstructions(prev, patch) : prev));
+    },
+    [],
+  );
+
+  const handleAnswerPress = useCallback(
+    (choiceId: string) => {
+      const active = careerRef.current;
+      if (!active) return;
+      const result = answerPress(active, choiceId);
       if (result.ok) {
         setCareer(result.career);
-        notify(`${name} signs for ${teamShortName(career.userTeamId)}.`, 'success');
+        notify('Press conference done. The squad heard your message.', 'success');
       } else {
         notify(result.message, 'error');
       }
     },
-    [career, notify],
+    [notify],
+  );
+
+  const handleAnswerChat = useCallback(
+    (playerId: string, choiceId: string) => {
+      const active = careerRef.current;
+      if (!active) return;
+      const result = answerPlayerChat(active, playerId, choiceId);
+      if (result.ok) {
+        setCareer(result.career);
+        notify('Player chat done. The morale change is applied.', 'success');
+      } else {
+        notify(result.message, 'error');
+      }
+    },
+    [notify],
+  );
+
+  const handleBeginNegotiation = useCallback(
+    (playerId: string) => {
+      const active = careerRef.current;
+      if (!active) return;
+      const result = beginNegotiation(active, playerId);
+      if (result.ok) setCareer(result.career);
+      else notify(result.message, 'error');
+    },
+    [notify],
+  );
+
+  const handleSubmitOffer = useCallback(
+    (playerId: string, offer: NegotiationOffer, source: 'market' | 'freeAgent') => {
+      const active = careerRef.current;
+      if (!active) return;
+      const player = active.players[playerId];
+      const result = submitNegotiationOffer(active, playerId, offer, source);
+      if (!result.ok) {
+        notify(result.message, 'error');
+        return;
+      }
+      setCareer(result.career);
+      if (!result.career.negotiations[playerId]) {
+        notify(`${player?.name ?? 'Player'} agrees terms with ${teamShortName(active.userTeamId)}.`, 'success');
+        setReveal({
+          playerId,
+          fee: source === 'market' ? offer.fee : 0,
+          bonus: offer.bonus,
+          installments: source === 'market' ? offer.installments : 0,
+          wage: offer.wage,
+          years: offer.years,
+          source,
+        });
+      }
+    },
+    [notify],
   );
 
   const handleSell = useCallback(
@@ -257,12 +336,30 @@ export default function App() {
             onNavigate={setScreen}
             onPlay={(fixture) => setMatchFixture(fixture)}
             onStartNextSeason={handleStartNextSeason}
+            onAnswerPress={handleAnswerPress}
+            onAnswerChat={handleAnswerChat}
           />
         )}
-        {screen === 'squad' && <SquadPage career={career} onSell={handleSell} />}
-        {screen === 'transfers' && <TransfersPage career={career} onSign={handleSign} />}
+        {screen === 'squad' && (
+          <SquadPage
+            career={career}
+            onSell={handleSell}
+            onFormation={handleFormation}
+            onSwapSlots={handleSwapSlots}
+            onAutoPick={handleAutoPick}
+            onUpdateTactics={handleUpdateTactics}
+          />
+        )}
+        {screen === 'transfers' && (
+          <TransfersPage
+            career={career}
+            onBeginNegotiation={handleBeginNegotiation}
+            onSubmitOffer={handleSubmitOffer}
+          />
+        )}
         {screen === 'league' && <LeaguePage career={career} onPlay={(fixture) => setMatchFixture(fixture)} />}
       </Shell>
+      {reveal && <SigningReveal career={career} data={reveal} onClose={() => setReveal(null)} />}
       {toastStack}
     </>
   );

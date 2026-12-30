@@ -95,6 +95,10 @@ export interface ArcadePlayer {
   goals: number;
   assists: number;
   saves: number;
+  /** Metres left on a triggered forward run; 0 when the player is not on a run. */
+  runLeft: number;
+  /** Team-mate who triggered the current run. */
+  runFor: string | null;
 }
 
 export interface ArcadeBall {
@@ -112,6 +116,8 @@ export interface ArcadeBall {
   shotTeam: ArcadeTeam | null;
   onTargetPending: boolean;
   onTargetCounted: boolean;
+  /** Receiver flagged offside when the pass was played; cleared on any other touch. */
+  offsideId?: string | null;
 }
 
 export interface ArcadeEvent {
@@ -193,6 +199,82 @@ function emptyTeamStats(): ArcadeTeamStats {
 function attackDir(team: ArcadeTeam, half: 1 | 2): 1 | -1 {
   if (team === 0) return half === 1 ? 1 : -1;
   return half === 1 ? -1 : 1;
+}
+
+// Second-last defender from the attacking team's point of view: the offside line.
+function offsideLineX(s: ArcadeState, attackingTeam: ArcadeTeam): number {
+  const dir = attackDir(attackingTeam, s.half);
+  const defenders = s.players
+    .filter((p) => p.team !== attackingTeam)
+    .sort((a, b) => (dir === 1 ? b.x - a.x : a.x - b.x));
+  if (defenders.length < 2) return dir === 1 ? PITCH_L : 0;
+  return defenders[1].x;
+}
+
+// Furthest x an attacker may move to and stay onside: level with the ball or the second-last defender.
+function onsideLimitX(s: ArcadeState, team: ArcadeTeam): number {
+  const dir = attackDir(team, s.half);
+  const line = offsideLineX(s, team);
+  return dir === 1 ? Math.max(line, s.ball.x) - 0.35 : Math.min(line, s.ball.x) + 0.35;
+}
+
+function isOffsideTarget(s: ArcadeState, target: ArcadePlayer, passer: ArcadePlayer): boolean {
+  const dir = attackDir(target.team, s.half);
+  const line = offsideLineX(s, target.team);
+  const inOppHalf = dir === 1 ? target.x > PITCH_L / 2 : target.x < PITCH_L / 2;
+  const beyondLine = dir === 1 ? target.x > line + 0.3 : target.x < line - 0.3;
+  const aheadOfBall = dir === 1 ? target.x > s.ball.x + 0.3 : target.x < s.ball.x - 0.3;
+  const aheadOfPasser = dir === 1 ? target.x > passer.x + 0.1 : target.x < passer.x - 0.1;
+  return inOppHalf && beyondLine && aheadOfBall && aheadOfPasser;
+}
+
+// Shared back line for the defending team: deep when the ball is near their goal, higher up as the ball moves away.
+function defensiveLineFor(s: ArcadeState, team: ArcadeTeam, ballX: number): number {
+  const dir = attackDir(team, s.half);
+  const ownGoalX = dir === 1 ? 0 : PITCH_L;
+  const progress = dir === 1 ? clamp(ballX / PITCH_L, 0, 1) : clamp(1 - ballX / PITCH_L, 0, 1);
+  return ownGoalX + dir * (21 + progress * 30);
+}
+
+function callOffside(s: ArcadeState, receiver: ArcadePlayer): void {
+  const b = s.ball;
+  const winner = s.players
+    .filter((p) => p.team !== receiver.team)
+    .sort((a, c) => dist(a.x, a.y, receiver.x, receiver.y) - dist(c.x, c.y, receiver.x, receiver.y))[0];
+  if (!winner) return;
+  s.events.push({
+    minute: clamp(Math.round(s.minute), 0, 90),
+    type: 'info',
+    team: receiver.team,
+    playerId: receiver.id,
+    text: `Offside against ${receiver.name}.`,
+  });
+  b.ownerId = winner.id;
+  b.vx = 0;
+  b.vy = 0;
+  b.x = winner.x;
+  b.y = winner.y;
+  b.intendedFor = null;
+  b.passFromId = null;
+  b.passTeam = null;
+  b.shotBy = null;
+  b.shotTeam = null;
+  b.onTargetPending = false;
+  b.onTargetCounted = false;
+  b.offsideId = null;
+  b.lastTouchId = winner.id;
+  b.lastTouchTeam = winner.team;
+  winner.kickCooldown = 0;
+  winner.thinking = 0.15;
+  winner.assistFrom = null;
+  winner.gkHold = 0;
+  if (winner.team === s.userTeam) {
+    if (winner.role !== 'GK') s.controlledId = winner.id;
+  } else {
+    autoSwitch(s);
+  }
+  s.charge = 0;
+  s.chargeActive = false;
 }
 
 function rnd(s: ArcadeState): number {
@@ -278,6 +360,8 @@ function buildTeam(
       goals: 0,
       assists: 0,
       saves: 0,
+      runLeft: 0,
+      runFor: null,
     });
   }
   return out;
@@ -548,6 +632,7 @@ function kickBall(s: ArcadeState, p: ArcadePlayer, dirX: number, dirY: number, s
   b.shotTeam = null;
   b.onTargetPending = false;
   b.onTargetCounted = false;
+  b.offsideId = null;
   b.lastTouchId = p.id;
   b.lastTouchTeam = p.team;
   p.kickCooldown = 0.34;
@@ -561,6 +646,14 @@ function doPass(s: ArcadeState, passer: ArcadePlayer, target: ArcadePlayer): voi
   // Weighted pass: aim at the spot where the receiver will be when the ball arrives, then roll the
   // ball so it reaches them with a pace that suits the distance: soft for short passes, driven for long ones.
   const userPass = passer.team === s.userTeam && !s.autoControlled;
+  const passDir = attackDir(passer.team, s.half);
+  const passProgress = passDir === 1 ? passer.x / PITCH_L : 1 - passer.x / PITCH_L;
+  // A cross is a ball played from a wide final-third position into the penalty-area lane.
+  const isCross =
+    passProgress > 0.66 &&
+    Math.abs(passer.y - CENTER_Y) > 16 &&
+    Math.abs(target.y - CENTER_Y) < 20 &&
+    (passDir === 1 ? target.x > passer.x + 6 : target.x < passer.x - 6);
   const rv = Math.hypot(target.vx, target.vy);
   // You drive the receiver yourself as soon as the ball is played, and a held direction reaches close to full pace
   // within a step, so a team-mate already running forward is led at close to full pace rather than at his current
@@ -617,16 +710,19 @@ function doPass(s: ArcadeState, passer: ArcadePlayer, target: ArcadePlayer): voi
   const al = Math.hypot(aimX, aimY) || 1;
   aimX /= al;
   aimY /= al;
-  // The passing attribute sets the quality of the weight and the line: weaker passers misplace long balls.
+  // The passing attribute sets the quality of the weight and the line: weaker passers misplace long balls,
+  // and crosses lean even more on the passer's delivery attribute.
   const err = clamp(1 - passer.passing / 100, 0, 0.6);
   const wobble = userPass ? 0.65 : 1;
-  const angleErr = (rnd(s) - 0.5) * (0.024 + err * 0.05) * wobble;
+  const crossErr = isCross ? clamp(1.4 - passer.passing / 100, 0.35, 1.15) : 1;
+  const angleErr = (rnd(s) - 0.5) * (0.024 + err * 0.05) * wobble * crossErr;
   const weightErr = 1 + (rnd(s) - 0.5) * (0.05 + err * 0.1) * wobble;
   const ca = Math.cos(angleErr);
   const sa = Math.sin(angleErr);
   const dirX = aimX * ca - aimY * sa;
   const dirY = aimX * sa + aimY * ca;
-  const v0 = clamp(speed * weightErr, 8, PASS_MAX_SPEED);
+  // Crosses are driven with pace so they arrive at the far post rather than rolling into a defender's feet.
+  const v0 = clamp(speed * weightErr * (isCross ? 1.32 : 1), isCross ? 16 : 8, PASS_MAX_SPEED);
   b.x = passer.x + dirX * 1.1;
   b.y = passer.y + dirY * 1.1;
   b.vx = dirX * v0;
@@ -639,6 +735,7 @@ function doPass(s: ArcadeState, passer: ArcadePlayer, target: ArcadePlayer): voi
   b.shotTeam = null;
   b.onTargetPending = false;
   b.onTargetCounted = false;
+  b.offsideId = isOffsideTarget(s, target, passer) ? target.id : null;
   b.lastTouchId = passer.id;
   b.lastTouchTeam = passer.team;
   passer.kickCooldown = 0.34;
@@ -702,6 +799,10 @@ function pickPassTarget(
     score -= d * 0.007;
     if (q.role === 'FWD') score += 0.12;
     if (q.role === 'DEF') score -= 0.12;
+    // Attackers curve their runs to stay onside, so AI passers avoid an offside target.
+    // A user pass can still pick a clearly offside runner if that is the best option in the held direction;
+    // the flag is then raised when the pass is played.
+    if (isOffsideTarget(s, q, passer)) score -= passer.team === s.userTeam && !s.autoControlled ? 1.6 : 4.5;
     if (score > bestScore) {
       bestScore = score;
       best = q;
@@ -721,11 +822,17 @@ function doShoot(s: ArcadeState, shooter: ArcadePlayer, power: number, aimed: bo
   // Simulated rest (auto control) treats the user's side as an AI side for difficulty balance.
   const isAiOpponent = shooter.team !== s.userTeam || s.autoControlled;
   const diff = DIFFICULTY_INFO[s.difficulty];
-  // Shot weight: a light tap is a placed shot (slower, more accurate); full power is faster and less accurate.
+  // Shot weight: the shooting attribute, the angle to goal and the power timing all set the error.
+  // A light or green-zone power shot is placed; blasting at full power or shooting from a tight angle sprays it.
   const p = clamp(power, 0.3, 1);
+  const lateral = Math.abs(b.y - CENTER_Y);
+  const dxGoal = Math.max(2, Math.abs(goalX - b.x));
+  const narrow = clamp(lateral / Math.max(6, dxGoal), 0, 1.5);
+  const timing = clamp(1 - Math.abs(p - 0.72) / 0.36, 0, 1);
+  const anglePenalty = 1 + narrow * 0.85;
   const accuracy = aimed
-    ? 1.35 + p * 0.8 - shooter.shooting * 0.012
-    : (2.6 - shooter.shooting * 0.016) * (isAiOpponent ? 1.45 - diff.aiSkill * 0.45 : 1.1);
+    ? (1.75 + p * 0.65 - shooter.shooting * 0.018 + (1 - timing) * (0.5 + narrow * 0.45)) * anglePenalty
+    : (2.7 - shooter.shooting * 0.02 + narrow * 0.45) * (isAiOpponent ? 1.45 - diff.aiSkill * 0.45 : 1.1) * anglePenalty;
   const side = rnd(s) < 0.5 ? -1 : 1;
   let aimY = CENTER_Y + side * (1.7 + rnd(s) * 1.4);
   if (aimed) aimY = CENTER_Y + clamp(s.userAimY, -1, 1) * 3.0;
@@ -737,7 +844,7 @@ function doShoot(s: ArcadeState, shooter: ArcadePlayer, power: number, aimed: bo
   const l = Math.hypot(vx, vy) || 1;
   vx /= l;
   vy /= l;
-  const speed = clamp(19 + p * 9.5 + shooter.shooting * 0.025, 19, MAX_SHOT_SPEED);
+  const speed = clamp(19.5 + p * 8.5 + timing * 1.2 + shooter.shooting * 0.03, 18, MAX_SHOT_SPEED);
   b.x = shooter.x + vx * 1.1;
   b.y = shooter.y + vy * 1.1;
   b.vx = vx * speed;
@@ -750,13 +857,15 @@ function doShoot(s: ArcadeState, shooter: ArcadePlayer, power: number, aimed: bo
   b.shotTeam = shooter.team;
   b.onTargetPending = Math.abs(aimY - CENTER_Y) <= GOAL_HALF;
   b.onTargetCounted = false;
+  b.offsideId = null;
   b.lastTouchId = shooter.id;
   b.lastTouchTeam = shooter.team;
   shooter.kickCooldown = 0.45;
   shooter.dirX = vx;
   shooter.dirY = vy;
   s.stats[shooter.team].shots += 1;
-  s.stats[shooter.team].xg += clamp(0.9 * Math.exp(-dGoal / 8.5), 0.02, 0.82);
+  const angleQuality = clamp(1 - narrow * 0.62, 0.18, 1);
+  s.stats[shooter.team].xg += clamp(0.9 * Math.exp(-dGoal / 8.5) * (0.35 + 0.65 * angleQuality), 0.02, 0.82);
   s.charge = 0;
   s.chargeActive = false;
 }
@@ -884,7 +993,15 @@ function keeperStep(s: ArcadeState, gk: ArcadePlayer, dt: number): void {
   const dGoal = dist(b.x, b.y, ownLine, CENTER_Y);
   const advance = clamp(1 - dGoal / 55, 0, 1) * 2.6;
   const tx = ownLine + into * (1.4 + advance);
-  const ty = CENTER_Y + clamp((b.y - CENTER_Y) * 0.24, -4.8, 4.8);
+  // Near-post positioning: the closer and wider the ball, the more the keeper shifts across to guard the near post.
+  const wideBall = Math.abs(b.y - CENTER_Y) > 11;
+  const closeBall = dGoal < 30;
+  const nearPostBias = clamp((b.y - CENTER_Y) / 24, -1, 1);
+  const ty = CENTER_Y + clamp(
+    (b.y - CENTER_Y) * (0.24 + (closeBall ? 0.18 : 0.06)) + (wideBall && closeBall ? nearPostBias * 1.15 : 0),
+    -5.2,
+    5.2,
+  );
   moveTowards(gk, tx, ty, dt, false, speedMul, false);
 }
 
@@ -926,6 +1043,7 @@ function keeperSaveCheck(s: ArcadeState, gk: ArcadePlayer): void {
   b.shotBy = null;
   b.shotTeam = null;
   b.onTargetPending = false;
+  b.offsideId = null;
   b.lastTouchId = gk.id;
   b.lastTouchTeam = gk.team;
   if (parry) {
@@ -946,20 +1064,29 @@ function keeperSaveCheck(s: ArcadeState, gk: ArcadePlayer): void {
 
 // ---------- User actions ----------
 
-function tackleAttempt(s: ArcadeState, p: ArcadePlayer): void {
+function tackleAttempt(s: ArcadeState, p: ArcadePlayer, skill = 1, lunge = 1): void {
   if (p.tackleCooldown > 0) return;
   const owner = playerById(s, s.ball.ownerId);
   if (!owner || owner.team === p.team) return;
   const d = dist(p.x, p.y, s.ball.x, s.ball.y);
   p.tackleCooldown = 0.55;
   if (d > 3.4) return;
-  const chance = clamp(0.4 + (p.defending - owner.dribbling) * 0.012, 0.12, 0.9);
+  // Shielding: the carrier's body is between the ball and a defender arriving from behind.
+  // The carrier rides the contact, so a tackle from behind has a much lower chance and never wins a cheap ball.
+  const behind = (p.x - owner.x) * owner.dirX + (p.y - owner.y) * owner.dirY < -0.15;
+  const shield = clamp(0.55 + (owner.physical - 60) * 0.006 + (owner.dribbling - 60) * 0.004, 0.4, 1.05);
+  let chance = clamp((0.4 + (p.defending - owner.dribbling) * 0.012) * skill, 0.08, 0.9);
+  if (behind) chance *= shield * 0.72;
   if (rnd(s) < chance) {
     takeBall(s, p, owner);
+  } else if (behind) {
+    // Off-balance contact absorbed: the defender bounces off the carrier's back and the carrier keeps momentum.
+    p.vx -= owner.dirX * 4.2 * lunge;
+    p.vy -= owner.dirY * 4.2 * lunge;
   } else {
-    // Lunge past the ball.
-    p.vx += p.dirX * 3;
-    p.vy += p.dirY * 3;
+    // Lunge past the ball. AI defenders stay on their feet (lower lunge) so they can challenge again.
+    p.vx += p.dirX * 3 * lunge;
+    p.vy += p.dirY * 3 * lunge;
   }
 }
 
@@ -987,6 +1114,7 @@ function takeBall(s: ArcadeState, thief: ArcadePlayer, owner: ArcadePlayer): voi
   b.shotTeam = null;
   b.onTargetPending = false;
   b.onTargetCounted = false;
+  b.offsideId = null;
   b.lastTouchId = thief.id;
   b.lastTouchTeam = thief.team;
   thief.kickCooldown = 0;
@@ -1006,6 +1134,10 @@ function takeBall(s: ArcadeState, thief: ArcadePlayer, owner: ArcadePlayer): voi
 }
 
 function stealChecks(s: ArcadeState, owner: ArcadePlayer, dt: number): void {
+  // Manual defending: in a played match nobody wins the ball by just standing next to the carrier.
+  // The active player tackles with the pass button, and AI opponents make deliberate tackle attempts.
+  // Headless simulation keeps passive steals so a simulated match still turns over possession.
+  if (!s.autoControlled) return;
   const diff = DIFFICULTY_INFO[s.difficulty];
   for (const p of s.players) {
     if (p.team === owner.team) continue;
@@ -1013,15 +1145,41 @@ function stealChecks(s: ArcadeState, owner: ArcadePlayer, dt: number): void {
     const d = dist(p.x, p.y, s.ball.x, s.ball.y);
     if (d > 1.75) continue;
     let rate = clamp(0.42 + (p.defending - owner.dribbling) * 0.022, 0.12, 1.25);
-    const controlled = p.id === s.controlledId && p.team === s.userTeam && !s.autoControlled;
-    if (controlled) rate *= 1.45;
-    else if (p.team === s.userTeam && !s.autoControlled) rate *= 0.8;
     if (p.team !== s.userTeam || s.autoControlled) rate *= diff.aiSkill;
+    // A defender arriving from behind must go through the carrier's shielding body.
+    const behind = (p.x - owner.x) * owner.dirX + (p.y - owner.y) * owner.dirY < -0.15;
+    if (behind) rate *= clamp(0.62 - (owner.physical - 60) * 0.005, 0.3, 0.7);
     if (rnd(s) < rate * dt) {
       takeBall(s, p, owner);
       return;
     }
   }
+}
+
+const TRIGGER_RUN_BUDGET = 13;
+const TRIGGER_RUN_RANGE = 26;
+
+// Send the best-placed team-mate on a forward run. Each run has a distance budget and ends when the
+// carrier moves out of range, so runners never drift endlessly offside.
+function triggerTeammateRun(s: ArcadeState, carrier: ArcadePlayer): void {
+  if (s.players.some((p) => p.team === carrier.team && p.runLeft > 0)) return;
+  const dir = attackDir(carrier.team, s.half);
+  let best: ArcadePlayer | null = null;
+  let bestScore = Infinity;
+  for (const p of s.players) {
+    if (p.team !== carrier.team || p.id === carrier.id || p.role === 'GK' || p.role === 'DEF') continue;
+    const d = dist(p.x, p.y, carrier.x, carrier.y);
+    if (d > TRIGGER_RUN_RANGE + 2) continue;
+    const ahead = (p.x - carrier.x) * dir;
+    const score = d - ahead * 0.35 - (p.role === 'FWD' ? 4 : 0);
+    if (score < bestScore) {
+      bestScore = score;
+      best = p;
+    }
+  }
+  if (!best) return;
+  best.runLeft = TRIGGER_RUN_BUDGET + clamp(best.pace * 0.025, 0, 3);
+  best.runFor = carrier.id;
 }
 
 // ---------- AI ----------
@@ -1128,6 +1286,7 @@ function aiOffBallStep(
   ballTeam: ArcadeTeam | null,
   chaserId: string | null,
   supportId: string | null,
+  defLineX: number,
 ): void {
   const b = s.ball;
   const dir = attackDir(p.team, s.half);
@@ -1148,13 +1307,62 @@ function aiOffBallStep(
     return;
   }
 
+  // AI opponents make a deliberate tackle attempt when the ball is in range, whether they are the
+  // chaser or tracking a runner. User team-mates never auto-tackle, and the controlled player must
+  // tackle manually. Every AI opponent shares the same cooldown, so extra defenders do not swarm.
+  const ownerNow = ballTeamOf(s).owner;
+  if (!weHave && p.team !== s.userTeam && ownerNow && ownerNow.team !== p.team && p.tackleCooldown <= 0) {
+    // Range is measured to the carrier and the ball: a jockey sits about 1.55 m goal-side of the
+    // carrier, so the ball itself is roughly 2.3 m away. Difficulty sets how fast AI defenders
+    // commit and how clean the tackle is, so a straight rush is much harder on Pro and Legend.
+    const inRange = dist(p.x, p.y, ownerNow.x, ownerNow.y) < 2.15 || dist(p.x, p.y, b.x, b.y) < 2.6;
+    if (inRange) {
+      if (rnd(s) < 0.42 + diff.aiSkill * 0.42) {
+        tackleAttempt(s, p, 0.72 + diff.aiSkill * 0.28, 0.28);
+        if (s.ball.ownerId === p.id) return;
+      } else {
+        p.tackleCooldown = 0.3;
+      }
+    }
+  }
+
   if (!weHave && p.id === chaserId) {
+    const owner = ballTeamOf(s).owner;
+    if (owner && !s.autoControlled) {
+      // Manual defending: the chaser jockeys on the goal side of the carrier instead of diving in.
+      const ownGoalX = dir === 1 ? 0 : PITCH_L;
+      const gx = ownGoalX - owner.x;
+      const gy = CENTER_Y - owner.y;
+      const gl = Math.hypot(gx, gy) || 1;
+      tx = clamp(owner.x + (gx / gl) * 1.55, 1, PITCH_L - 1);
+      ty = clamp(owner.y + (gy / gl) * 1.55, 1, PITCH_W - 1);
+      // Sprint to reach the jockey spot, not only when far from the carrier, so a straight rush is met.
+      sprint = dist(p.x, p.y, tx, ty) > 2;
+      moveTowards(p, tx, ty, dt, sprint, speedMul, false);
+      return;
+    }
     const lead = 0.24;
     tx = clamp(b.x + b.vx * lead, 1, PITCH_L - 1);
     ty = clamp(b.y + b.vy * lead, 1, PITCH_W - 1);
     sprint = true;
     moveTowards(p, tx, ty, dt, sprint, speedMul, false);
     return;
+  }
+
+  if (p.runLeft > 0) {
+    const owner = ballTeamOf(s).owner;
+    if (!weHave || !owner || owner.id !== p.runFor || dist(owner.x, owner.y, p.x, p.y) > TRIGGER_RUN_RANGE) {
+      // The run ends: out of range, possession lost, or the budget is spent.
+      p.runLeft = 0;
+      p.runFor = null;
+    } else {
+      const limitX = onsideLimitX(s, p.team);
+      const aheadX = p.x + dir * (p.runLeft + 1.5);
+      tx = dir === 1 ? Math.min(aheadX, limitX, PITCH_L - 3) : Math.max(aheadX, limitX, 3);
+      ty = clamp(base.y * 0.7 + CENTER_Y * 0.3, 4, PITCH_W - 4);
+      moveTowards(p, tx, ty, dt, true, speedMul, false);
+      return;
+    }
   }
 
   if (weHave) {
@@ -1172,32 +1380,40 @@ function aiOffBallStep(
       tx = base.x + dir * ((progress - 0.42) * 22 + (p.role === 'FWD' ? 5 : p.role === 'MID' ? 2 : 0));
       ty = base.y + (b.y - CENTER_Y) * 0.2;
     }
+    // Curve the run so the attacker holds the shoulder of the last defender and stays onside.
+    const limitX = onsideLimitX(s, p.team);
+    tx = dir === 1 ? Math.min(tx, limitX) : Math.max(tx, limitX);
   } else {
     tx = base.x + dir * ((progress - 0.5) * 26);
     ty = base.y + (b.y - CENTER_Y) * 0.28;
-    if (p.role === 'DEF' && progress < 0.62) {
-      // Mark the nearest opposing attacker on the goal side.
-      let mark: ArcadePlayer | null = null;
-      let markD = 16;
+    if (p.role === 'DEF') {
+      // Full-backs and centre-backs hold one flat back line unless one is tracking a direct threat.
+      let threat: ArcadePlayer | null = null;
+      let threatD = 10.5;
       for (const o of s.players) {
         if (o.team === p.team || o.role === 'GK' || o.role === 'DEF') continue;
+        // The ball carrier is always a direct threat; other attackers are threats when they are
+        // goal-side of the ball. Without this, a flat back line never steps up to a dribbler.
+        const goalSide = o.id === ownerNow?.id || (dir === 1 ? o.x < b.x : o.x > b.x);
         const d = dist(o.x, o.y, p.x, p.y);
-        if (d < markD) {
-          markD = d;
-          mark = o;
+        if (goalSide && d < threatD) {
+          threatD = d;
+          threat = o;
         }
       }
-      if (mark) {
-        tx = mark.x - dir * 2.9;
-        ty = mark.y * 0.82 + CENTER_Y * 0.18;
+      if (threat) {
+        tx = threat.x - dir * 1.9;
+        ty = threat.y * 0.72 + CENTER_Y * 0.28;
+        sprint = dist(p.x, p.y, tx, ty) > 2.5;
+      } else {
+        tx = defLineX;
+        ty = base.y + (b.y - CENTER_Y) * 0.18;
       }
-    }
-    // Defenders hold a line that does not go past the halfway area too far.
-    if (p.role === 'DEF') {
       const maxAdvance = dir === 1 ? PITCH_L * 0.64 : PITCH_L * 0.36;
       tx = dir === 1 ? Math.min(tx, maxAdvance) : Math.max(tx, maxAdvance);
+    } else {
+      sprint = progress > 0.6;
     }
-    sprint = progress > 0.6;
   }
   tx = clamp(tx, 2.2, PITCH_L - 2.2);
   ty = clamp(ty, 2.2, PITCH_W - 2.2);
@@ -1478,6 +1694,9 @@ export function stepArcade(s: ArcadeState, dt: number, input: ArcadeInput, autoC
       }
     }
     if (input.switchPlayer) doSwitch(s);
+    // Holding sprint with the ball triggers the best-placed team-mate to make a range-limited forward run.
+    const carrierNow = playerById(s, b.ownerId);
+    if (input.sprint && carrierNow && carrierNow.id === ctrl.id) triggerTeammateRun(s, ctrl);
   }
 
   // ---- Decide movement ----
@@ -1504,6 +1723,8 @@ export function stepArcade(s: ArcadeState, dt: number, input: ArcadeInput, autoC
   }
 
   const userCharging = active && s.chargeActive && ctrl !== null && b.ownerId === ctrl.id;
+  // Every defending team holds one flat back line per step unless a defender is tracking a direct threat.
+  const defLine: [number, number] = [defensiveLineFor(s, 0, b.x), defensiveLineFor(s, 1, b.x)];
   for (const p of s.players) {
     if (p.id === s.controlledId && active && ctrl) {
       // User-controlled player.
@@ -1527,19 +1748,26 @@ export function stepArcade(s: ArcadeState, dt: number, input: ArcadeInput, autoC
       if (owner && owner.id === p.id) {
         aiCarrierStep(s, p, dt);
       } else {
-        aiOffBallStep(s, p, dt, ballTeam, p.team === 0 ? chaser0?.id ?? null : chaser1?.id ?? null, supportId);
+        aiOffBallStep(s, p, dt, ballTeam, p.team === 0 ? chaser0?.id ?? null : chaser1?.id ?? null, supportId, defLine[p.team]);
       }
     }
   }
 
   // ---- Integrate players ----
   for (const p of s.players) {
+    const pxBefore = p.x;
+    const pyBefore = p.y;
     p.x = clamp(p.x + p.vx * dt, 0.2, PITCH_L - 0.2);
     p.y = clamp(p.y + p.vy * dt, 0.2, PITCH_W - 0.2);
     const sp = Math.hypot(p.vx, p.vy);
     if (sp > 0.6) {
       p.dirX = p.vx / sp;
       p.dirY = p.vy / sp;
+    }
+    if (p.runLeft > 0) {
+      // A triggered run spends its budget by the distance the runner covers.
+      p.runLeft = Math.max(0, p.runLeft - Math.hypot(p.x - pxBefore, p.y - pyBefore));
+      if (p.runLeft <= 0) p.runFor = null;
     }
   }
 
@@ -1601,6 +1829,7 @@ export function stepArcade(s: ArcadeState, dt: number, input: ArcadeInput, autoC
             b.shotBy = null;
             b.shotTeam = null;
             b.onTargetPending = false;
+            b.offsideId = null;
             b.intendedFor = null;
             b.lastTouchId = p.id;
             b.lastTouchTeam = p.team;
@@ -1608,6 +1837,11 @@ export function stepArcade(s: ArcadeState, dt: number, input: ArcadeInput, autoC
           }
           continue;
         }
+      }
+      // Offside: the flagged receiver may not touch the pass. The other side gets the ball.
+      if (intended && b.offsideId === p.id) {
+        callOffside(s, p);
+        break;
       }
       // Capture.
       const fromId = intended ? b.passFromId : null;
@@ -1632,6 +1866,7 @@ export function stepArcade(s: ArcadeState, dt: number, input: ArcadeInput, autoC
       b.shotTeam = null;
       b.onTargetPending = false;
       b.onTargetCounted = false;
+      b.offsideId = null;
       b.lastTouchId = p.id;
       b.lastTouchTeam = p.team;
       p.thinking = 0.16;

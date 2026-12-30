@@ -273,6 +273,40 @@ export interface TransferRecord {
   fee: number;
   round: number;
   otherClubName?: string;
+  bonus?: number;
+  installments?: number;
+  wage?: number;
+}
+
+export interface NegotiationOffer {
+  fee: number;
+  /** Signing or performance bonus paid from the transfer budget. */
+  bonus: number;
+  /** Extra years the fee is spread over: 0 means one payment. */
+  installments: number;
+  wage: number;
+  years: number;
+}
+
+export interface NegotiationState extends NegotiationOffer {
+  playerId: string;
+  /** Number of offers made so far. */
+  round: number;
+  /** 0 to 100. Higher means the club or agent is closer to walking away. */
+  tension: number;
+  status: 'open' | 'collapsed';
+  lastMessage: string;
+  updatedRound: number;
+}
+
+export interface MediaState {
+  lastRound: number | null;
+  lastChoiceId: string | null;
+  lastResult: string | null;
+  lastChatRound: number | null;
+  lastChatPlayerId: string | null;
+  lastChatChoiceId: string | null;
+  lastChatResult: string | null;
 }
 
 export interface SeasonHistory {
@@ -422,6 +456,8 @@ export interface Career {
   lastMatchReport: MatchReport | null;
   captainId: string | null;
   transferHistory: TransferRecord[];
+  negotiations: Record<string, NegotiationState>;
+  media: MediaState;
   seasonComplete: boolean;
   international: InternationalState;
   createdAt: number;
