@@ -5,3 +5,5 @@ public/data/live.json
 shots-*.png
 .DS_Store
 *.local
+
+shots/

@@ -39,7 +39,6 @@ import {
   onMatchdayAdvancedInternational,
   onNextSeasonInternational,
   onSeasonCompleteInternational,
-  worldCupPending,
 } from './international';
 import { NATIONS, parseNationTeamId, nationTeamId } from './nations';
 import {
@@ -1280,8 +1279,7 @@ export function finishMatchday(input: Career, reportInput: MatchReport): Career 
 
 export function startNextSeason(input: Career): Career {
   if (!input.seasonComplete) return input;
-  // A World Cup must be played (or simulated) before the next club season can begin.
-  if (worldCupPending(input)) return input;
+  // Any pending World Cup is settled automatically in onNextSeasonInternational below.
   const c = structuredClone(input);
   const rng = makeRng((Date.now() ^ hashString(`${c.manager.name}-${c.season}-next`)) >>> 0);
   const usedNames = new Set(Object.values(c.players).map((p) => p.name));
