@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CENTER_Y, GOAL_HALF, PITCH_L, PITCH_W, type ArcadeState } from './arcade';
+import { attackDirFor, cameraAlongPitch, WIDE_ASPECT, type CameraMode } from './cameraModes';
 import type { ClubBrand } from './types';
 
 /* ------------------------------------------------------------------ */
@@ -219,6 +220,48 @@ function makeGlowTexture(): THREE.CanvasTexture {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 128, 128);
   return makeTexture(canvas, false);
+}
+
+function makeSkyTexture(): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(64, 256);
+  const sky = ctx.createLinearGradient(0, 0, 0, 256);
+  sky.addColorStop(0, '#02040a');
+  sky.addColorStop(0.35, '#050c18');
+  sky.addColorStop(0.55, '#0a1729');
+  sky.addColorStop(0.72, '#152a44');
+  sky.addColorStop(0.86, '#2b415c');
+  sky.addColorStop(1, '#3c5069');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 64, 256);
+  // Soft floodlight haze above the stands.
+  const haze = ctx.createLinearGradient(0, 150, 0, 256);
+  haze.addColorStop(0, 'rgba(140, 185, 255, 0)');
+  haze.addColorStop(0.72, 'rgba(150, 192, 255, 0.16)');
+  haze.addColorStop(1, 'rgba(150, 192, 255, 0.05)');
+  ctx.fillStyle = haze;
+  ctx.fillRect(0, 150, 64, 106);
+  return makeTexture(canvas);
+}
+
+function makeFloodlightTexture(): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(256, 96);
+  ctx.fillStyle = '#05080e';
+  ctx.fillRect(0, 0, 256, 96);
+  for (let row = 0; row < 2; row += 1) {
+    for (let col = 0; col < 5; col += 1) {
+      const x = 12 + col * 48;
+      const y = 12 + row * 40;
+      const glow = ctx.createRadialGradient(x + 18, y + 16, 2, x + 18, y + 16, 30);
+      glow.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+      glow.addColorStop(0.55, 'rgba(217, 236, 255, 0.55)');
+      glow.addColorStop(1, 'rgba(150, 200, 255, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - 6, y - 6, 48, 44);
+      ctx.fillStyle = '#f4f9ff';
+      ctx.fillRect(x + 2, y + 4, 32, 24);
+    }
+  }
+  return makeTexture(canvas);
 }
 
 function makeBallTexture(): THREE.CanvasTexture {
@@ -506,6 +549,49 @@ function addStand(
   scene.add(group);
 }
 
+function addFloodlightMast(
+  scene: THREE.Scene,
+  x: number,
+  z: number,
+  height: number,
+  steel: THREE.Material,
+  lampTex: THREE.Texture,
+  glowTex: THREE.Texture,
+): void {
+  const group = new THREE.Group();
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.72, height, 8), steel);
+  mast.position.y = height / 2;
+  group.add(mast);
+  const head = new THREE.Group();
+  head.position.set(0, height - 1.2, 0);
+  head.rotation.y = Math.atan2(-x, -z);
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(10.4, 3.4, 0.6), steel);
+  head.add(frame);
+  const lamps = new THREE.Mesh(
+    new THREE.PlaneGeometry(9.6, 2.6),
+    new THREE.MeshBasicMaterial({ map: lampTex, toneMapped: false }),
+  );
+  lamps.position.z = 0.32;
+  head.add(lamps);
+  group.add(head);
+  group.position.set(x, 0, z);
+  scene.add(group);
+  const glow = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: glowTex,
+      color: 0xd8eaff,
+      transparent: true,
+      opacity: 0.5,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    }),
+  );
+  glow.position.set(x, height - 1.1, z);
+  glow.scale.set(34, 17, 1);
+  scene.add(glow);
+}
+
 const SKIN_TONES = ['#f2c9a5', '#e2af86', '#c78c61', '#9c6742', '#70482d'];
 const HAIR_TONES = ['#14100d', '#231810', '#3a2a1b', '#0d0d10'];
 
@@ -543,8 +629,10 @@ interface PlayerGeos {
   shorts: THREE.BufferGeometry;
   head: THREE.BufferGeometry;
   hair: THREE.BufferGeometry;
-  arm: THREE.BufferGeometry;
+  sleeve: THREE.BufferGeometry;
+  forearm: THREE.BufferGeometry;
   thigh: THREE.BufferGeometry;
+  thighShorts: THREE.BufferGeometry;
   shin: THREE.BufferGeometry;
   boot: THREE.BufferGeometry;
   number: THREE.BufferGeometry;
@@ -556,8 +644,10 @@ function makePlayerGeos(): PlayerGeos {
     shorts: new THREE.CylinderGeometry(0.2, 0.185, 0.26, 10),
     head: new THREE.SphereGeometry(0.135, 12, 10),
     hair: new THREE.SphereGeometry(0.143, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.52),
-    arm: new THREE.CylinderGeometry(0.056, 0.046, 0.56, 6).translate(0, -0.28, 0),
-    thigh: new THREE.CylinderGeometry(0.095, 0.08, 0.38, 7).translate(0, -0.19, 0),
+    sleeve: new THREE.CylinderGeometry(0.062, 0.056, 0.22, 7).translate(0, -0.11, 0),
+    forearm: new THREE.CylinderGeometry(0.052, 0.042, 0.36, 7).translate(0, -0.18, 0),
+    thigh: new THREE.CylinderGeometry(0.092, 0.078, 0.38, 7).translate(0, -0.19, 0),
+    thighShorts: new THREE.CylinderGeometry(0.108, 0.102, 0.17, 8).translate(0, -0.085, 0),
     shin: new THREE.CylinderGeometry(0.074, 0.058, 0.42, 7).translate(0, -0.21, 0),
     boot: new THREE.BoxGeometry(0.11, 0.08, 0.24),
     number: new THREE.PlaneGeometry(0.34, 0.34),
@@ -598,16 +688,19 @@ function buildPlayerRig(
   hair.position.y = 1.875;
   upper.add(hair);
 
-  const armL = new THREE.Group();
-  armL.position.set(-0.265, 1.57, 0);
-  armL.rotation.z = -0.17;
-  armL.add(new THREE.Mesh(geos.arm, mats.shirt));
-  upper.add(armL);
-  const armR = new THREE.Group();
-  armR.position.set(0.265, 1.57, 0);
-  armR.rotation.z = 0.17;
-  armR.add(new THREE.Mesh(geos.arm, mats.shirt));
-  upper.add(armR);
+  const makeArm = (x: number, tilt: number) => {
+    const arm = new THREE.Group();
+    arm.position.set(x, 1.57, 0);
+    arm.rotation.z = tilt;
+    arm.add(new THREE.Mesh(geos.sleeve, mats.shirt));
+    const forearm = new THREE.Mesh(geos.forearm, skinMat);
+    forearm.position.y = -0.21;
+    arm.add(forearm);
+    upper.add(arm);
+    return arm;
+  };
+  const armL = makeArm(-0.265, -0.17);
+  const armR = makeArm(0.265, 0.17);
 
   const numTex = makeNumberTexture(number, textColour);
   const numMat = new THREE.MeshBasicMaterial({
@@ -628,7 +721,8 @@ function buildPlayerRig(
     const leg = new THREE.Group();
     leg.position.set(x, 0.9, 0);
     root.add(leg);
-    leg.add(new THREE.Mesh(geos.thigh, mats.shorts));
+    leg.add(new THREE.Mesh(geos.thigh, skinMat));
+    leg.add(new THREE.Mesh(geos.thighShorts, mats.shorts));
     const knee = new THREE.Group();
     knee.position.y = -0.38;
     leg.add(knee);
@@ -665,15 +759,23 @@ export interface MatchView {
   resize(width: number, height: number, dpr: number): void;
   /** Change only the render resolution while the match runs (adaptive quality). */
   setDpr(dpr: number): void;
+  /** Select the camera view. The next frame snaps to the new view. */
+  setCameraMode(mode: CameraMode): void;
   /** alpha is the position in the current fixed step (0..1); the view interpolates motion between steps. */
   render(state: ArcadeState, dt: number, now: number, alpha?: number, stepLen?: number): void;
   /** Pitch point (x, y in metres from the top-left corner) under a screen position, or null if the ray misses the ground. */
   pitchAt(clientX: number, clientY: number): { x: number; y: number } | null;
+  /** Shot aim (-1..1 across the goal) for a screen position, or null if the pointer has no clear direction. */
+  pointerAim(clientX: number, clientY: number, attackDir: 1 | -1, ballY: number): number | null;
   dispose(): void;
 }
 
 const HALF_L = PITCH_L / 2;
 const HALF_W = PITCH_W / 2;
+// First-person camera definition, shared by the camera and the nearby-player hide check.
+const FP_BACK = 0.35;
+const FP_HEIGHT = 2.15;
+const FP_HIDE_RADIUS = 2.3;
 
 export function createMatchView(container: HTMLElement, kits: Kits): MatchView {
   // MSAA helps at 1x pixel density; high-density screens stay sharp with a capped pixel ratio and run faster without it.
@@ -692,14 +794,28 @@ export function createMatchView(container: HTMLElement, kits: Kits): MatchView {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x050a12);
-  scene.fog = new THREE.Fog(0x050a12, 130, 280);
+  scene.fog = new THREE.Fog(0x0b1627, 120, 320);
 
   const camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.4, 420);
   camera.position.set(0, 26, 45);
   camera.lookAt(0, 0, -4.5);
 
+  // Night sky dome, so low cameras see depth above the stands instead of a flat backdrop.
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(370, 32, 16),
+    new THREE.MeshBasicMaterial({
+      map: makeSkyTexture(),
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      toneMapped: false,
+    }),
+  );
+  sky.renderOrder = -10;
+  scene.add(sky);
+
   // Floodlit night lighting.
-  scene.add(new THREE.HemisphereLight(0xc6ddff, 0x1d4c2b, 1.15));
+  scene.add(new THREE.HemisphereLight(0xc6ddff, 0x1d4c2b, 1.25));
   const keyLight = new THREE.DirectionalLight(0xfff5e4, 2.6);
   keyLight.position.set(30, 64, 32);
   scene.add(keyLight);
@@ -774,26 +890,16 @@ export function createMatchView(container: HTMLElement, kits: Kits): MatchView {
   addStand(scene, crowdTex, -(HALF_L + 6.2), 0, Math.PI / 2, 78, 12, 9, 2);
   addStand(scene, crowdTex, HALF_L + 6.2, 0, -Math.PI / 2, 78, 12, 9, 2);
 
-  // Floodlight glows above the stands.
-  const glowMat = new THREE.SpriteMaterial({
-    map: glowTex,
-    color: 0xcde3ff,
-    transparent: true,
-    opacity: 0.42,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    fog: false,
-  });
-  for (const [gx, gz] of [
-    [-50, -(HALF_W + 16)],
-    [50, -(HALF_W + 16)],
-    [-50, HALF_W + 16],
-    [50, HALF_W + 16],
+  // Floodlight masts at the corners of the stadium, with glowing lamp heads.
+  const floodTex = makeFloodlightTexture();
+  const mastSteel = new THREE.MeshStandardMaterial({ color: 0x101724, roughness: 0.65, metalness: 0.35 });
+  for (const [mx, mz] of [
+    [-50, -(HALF_W + 13.5)],
+    [50, -(HALF_W + 13.5)],
+    [-50, HALF_W + 13.5],
+    [50, HALF_W + 13.5],
   ]) {
-    const sprite = new THREE.Sprite(glowMat);
-    sprite.position.set(gx, 18, gz);
-    sprite.scale.set(30, 15, 1);
-    scene.add(sprite);
+    addFloodlightMast(scene, mx, mz, 31, mastSteel, floodTex, glowTex);
   }
 
   // Shared player assets.
@@ -885,13 +991,13 @@ export function createMatchView(container: HTMLElement, kits: Kits): MatchView {
   scene.add(marker);
 
   // Aim guide while charging a shot.
-  const aimLineGeo = new THREE.PlaneGeometry(1, 0.16);
+  const aimLineGeo = new THREE.PlaneGeometry(1, 0.22);
   aimLineGeo.translate(0.5, 0, 0);
   aimLineGeo.rotateX(-Math.PI / 2);
   const aimMat = new THREE.MeshBasicMaterial({
     color: 0xd6ff3d,
     transparent: true,
-    opacity: 0.55,
+    opacity: 0.62,
     side: THREE.DoubleSide,
     depthWrite: false,
     toneMapped: false,
@@ -899,7 +1005,7 @@ export function createMatchView(container: HTMLElement, kits: Kits): MatchView {
   });
   const aimLine = new THREE.Mesh(aimLineGeo, aimMat);
   const aimRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.32, 0.48, 28),
+    new THREE.RingGeometry(0.42, 0.62, 28),
     new THREE.MeshBasicMaterial({
       color: 0xd6ff3d,
       transparent: true,
@@ -926,6 +1032,9 @@ export function createMatchView(container: HTMLElement, kits: Kits): MatchView {
   let camLook = new THREE.Vector3(0, 0, -4.5);
   let camReady = false;
   let fov = 38;
+  let cameraMode: CameraMode = 'pitch';
+  let lastUserDir: 1 | -1 | 0 = 0;
+  let lastCtrlId = '';
   let ballH = 0;
   let lastBallVx = 0;
   let lastBallVy = 0;
@@ -952,6 +1061,40 @@ export function createMatchView(container: HTMLElement, kits: Kits): MatchView {
     const hit = picker.ray.intersectPlane(groundPlane, pickHit);
     if (!hit) return null;
     return { x: hit.x + HALF_L, y: hit.z + HALF_W };
+  };
+
+  const setCameraMode = (mode: CameraMode) => {
+    if (disposed || cameraMode === mode) return;
+    cameraMode = mode;
+    camReady = false;
+  };
+
+  const pointerAim = (clientX: number, clientY: number, attackDir: 1 | -1, ballY: number): number | null => {
+    if (disposed || !castPointer(clientX, clientY)) return null;
+    const ray = picker.ray;
+    if (cameraAlongPitch(cameraMode, aspect >= WIDE_ASPECT)) {
+      // Behind-the-play cameras: project the pointer ray onto the goal line, so pointing at a corner aims there.
+      const goalX = attackDir === 1 ? HALF_L : -HALF_L;
+      if (ray.direction.x * attackDir > 0.02) {
+        const t = (goalX - ray.origin.x) / ray.direction.x;
+        if (t > 0) {
+          const goalZ = ray.origin.z + ray.direction.z * t;
+          return clamp(goalZ / 3, -1, 1);
+        }
+      }
+    }
+    const hit = ray.intersectPlane(groundPlane, pickHit);
+    if (hit) {
+      // Side-on views: the pointer's ground lane across the pitch sets the aim relative to the ball.
+      const laneY = hit.z + HALF_W;
+      return clamp((laneY - ballY) / 6, -1, 1);
+    }
+    // Sky pointer in a side-on view: use the ground lane far ahead of the camera.
+    const horizontal = Math.hypot(ray.direction.x, ray.direction.z);
+    if (horizontal < 0.05) return null;
+    const far = 40 / horizontal;
+    const laneY = ray.origin.z + ray.direction.z * far + HALF_W;
+    return clamp((laneY - ballY) / 6, -1, 1);
   };
 
   const applyResolution = () => {
@@ -991,14 +1134,22 @@ export function createMatchView(container: HTMLElement, kits: Kits): MatchView {
     const bx = clamp(b.x - b.vx * bBack, -1.5, PITCH_L + 1.5) - HALF_L;
     const bz = clamp(b.y - b.vy * bBack, -1.5, PITCH_W + 1.5) - HALF_W;
     const playing = state.status !== 'halftime' && state.status !== 'fulltime';
+    const userDir = attackDirFor(state.userTeam, state.half);
+    // First-person camera point (just behind the controlled player's head). Own body and anyone crowding the lens are hidden.
+    const ctrlState = state.players.find((p) => p.id === state.controlledId);
+    const fpCamX = ctrlState ? ctrlState.x - HALF_L - userDir * FP_BACK : 0;
+    const fpCamZ = ctrlState ? ctrlState.y - HALF_W : 0;
 
     // ---- Players ----
+    let ctrlSpeedAmp = 0;
     for (let i = 0; i < state.players.length; i += 1) {
       const p = state.players[i];
       const rig = rigs[i];
       if (!rig) continue;
       const px = clamp(p.x - p.vx * back, 0.1, PITCH_L - 0.1) - HALF_L;
       const pz = clamp(p.y - p.vy * back, 0.1, PITCH_W - 0.1) - HALF_W;
+      const nearFirstPerson = cameraMode === 'firstperson' && Math.hypot(px - fpCamX, pz - fpCamZ) < FP_HIDE_RADIUS;
+      rig.root.visible = !(cameraMode === 'firstperson' && (p.id === state.controlledId || nearFirstPerson));
       rig.root.position.set(px, 0, pz);
       const speed = Math.hypot(p.vx, p.vy);
       let dx = p.dirX;
@@ -1019,6 +1170,7 @@ export function createMatchView(container: HTMLElement, kits: Kits): MatchView {
 
       rig.phase += dt * (2.1 + speed * 1.8);
       const amp = Math.min(1, speed / 5.4) * 0.85;
+      if (p.id === state.controlledId) ctrlSpeedAmp = amp;
       const swing = Math.sin(rig.phase);
       rig.legL.rotation.x = swing * amp;
       rig.legR.rotation.x = -swing * amp;
@@ -1032,6 +1184,8 @@ export function createMatchView(container: HTMLElement, kits: Kits): MatchView {
       rig.upper.rotation.y = Math.sin(rig.phase) * amp * 0.07 + Math.sin(now / 900 + i * 1.7) * 0.025 * (1 - amp);
       rig.upper.position.y = Math.abs(Math.cos(rig.phase)) * 0.028 * amp;
       if (playerShadows) {
+        // A hidden first-person body must not leave its shadow behind.
+        shadowDummy.scale.setScalar(rig.root.visible ? 1 : 0);
         shadowDummy.position.set(px, 0.022, pz);
         shadowDummy.updateMatrix();
         playerShadows.setMatrixAt(i, shadowDummy.matrix);
@@ -1054,7 +1208,7 @@ export function createMatchView(container: HTMLElement, kits: Kits): MatchView {
 
     // ---- Controlled player marker ----
     const ctrl = rigById.get(state.controlledId);
-    if (ctrl && playing) {
+    if (ctrl && playing && cameraMode !== 'firstperson') {
       marker.visible = true;
       const mx = ctrl.root.position.x;
       const mz = ctrl.root.position.z;
@@ -1071,16 +1225,18 @@ export function createMatchView(container: HTMLElement, kits: Kits): MatchView {
       const pulse = 1 + Math.sin(now / 170) * 0.07;
       ring.scale.setScalar(pulse);
       arrow.position.y = 2.72 + Math.sin(now / 250) * 0.09;
+      // The floating arrow would block the view in the close cameras, so keep it for the overview cameras only.
+      arrow.visible = cameraMode === 'tactical' || cameraMode === 'broadcast';
     } else {
       marker.visible = false;
       markerReady = false;
     }
 
     // ---- Shot aim guide ----
-    const userDir: 1 | -1 = state.userTeam === 0 ? (state.half === 1 ? 1 : -1) : state.half === 1 ? -1 : 1;
-    if (playing && state.chargeActive && b.ownerId === state.controlledId && ctrl) {
-      const goalX = userDir === 1 ? HALF_L : -HALF_L;
-      const aimZ = Math.max(-GOAL_HALF + 0.25, Math.min(GOAL_HALF - 0.25, state.userAimY * 3));
+    const goalX = userDir === 1 ? HALF_L : -HALF_L;
+    const aimZ = clamp(state.userAimY * 3, -GOAL_HALF + 0.3, GOAL_HALF - 0.3);
+    const charging = playing && state.chargeActive && b.ownerId === state.controlledId && !!ctrl;
+    if (charging && ctrl) {
       const tx = goalX - userDir * 1.7;
       const ddx = tx - bx;
       const ddz = aimZ - bz;
@@ -1095,11 +1251,86 @@ export function createMatchView(container: HTMLElement, kits: Kits): MatchView {
     }
 
     // ---- Camera ----
+    const ctrlX = ctrl ? ctrl.root.position.x : bx;
+    const ctrlZ = ctrl ? ctrl.root.position.z : bz;
+    if (userDir !== lastUserDir) {
+      lastUserDir = userDir;
+      camReady = false;
+    }
+    const ctrlId = ctrl ? ctrl.id : '';
+    if (ctrlId !== lastCtrlId) {
+      lastCtrlId = ctrlId;
+      if (cameraMode === 'pitch' || cameraMode === 'firstperson') camReady = false;
+    }
+    const wide = aspect >= WIDE_ASPECT;
     let targetFov: number;
     let followRate: number;
-    if (aspect >= 1.15) {
-      // Tracking broadcast camera: follows the ball along the pitch and across its width,
-      // and eases lower and closer as play reaches either penalty area.
+    let fovRate = 7;
+    if (cameraMode === 'firstperson' && ctrl) {
+      // Eye-level camera on the controlled player, looking up the pitch toward the goal being attacked.
+      const bob = Math.sin(ctrl.phase * 2) * ctrlSpeedAmp * 0.032;
+      targetPos.set(
+        clamp(ctrlX - userDir * FP_BACK, -HALF_L - 1, HALF_L + 1),
+        FP_HEIGHT + bob,
+        clamp(ctrlZ, -HALF_W + 1.2, HALF_W - 1.2),
+      );
+      const laneZ = clamp(ctrlZ + (bz - ctrlZ) * 0.35, -HALF_W + 1.5, HALF_W - 1.5);
+      if (charging) {
+        targetLook.set(
+          ctrlX + userDir * 14 + (goalX - (ctrlX + userDir * 14)) * 0.4,
+          1.15,
+          laneZ + (aimZ - laneZ) * 0.5,
+        );
+      } else {
+        targetLook.set(ctrlX + userDir * 18, 0.32, laneZ);
+      }
+      targetFov = wide ? 68 : 74;
+      followRate = 12;
+      fovRate = 9;
+    } else if (cameraMode === 'pitch' || cameraMode === 'firstperson') {
+      // On the Pitch: a low over-the-shoulder chase camera just behind the controlled player.
+      const behind = wide ? 8.2 : 10.2;
+      const height = wide ? 3.15 : 3.85;
+      const side = wide ? 2.15 : 1.25;
+      targetPos.set(
+        clamp(ctrlX - userDir * behind, -HALF_L - 4.6, HALF_L + 4.6),
+        height,
+        clamp(ctrlZ + side * userDir, -HALF_W + 1.2, HALF_W - 1.2),
+      );
+      const laneZ = clamp(ctrlZ * 0.72 + bz * 0.28, -HALF_W + 1.5, HALF_W - 1.5);
+      const focusZ = laneZ - userDir * 0.65;
+      if (charging) {
+        targetLook.set(
+          clamp(ctrlX + userDir * 10.5 + (goalX - (ctrlX + userDir * 10.5)) * 0.35, -HALF_L - 1.5, HALF_L + 1.5),
+          wide ? 1.1 : 0.85,
+          focusZ + (aimZ - focusZ) * 0.45,
+        );
+      } else {
+        targetLook.set(
+          clamp(ctrlX + userDir * 10.5, -HALF_L - 1.5, HALF_L + 1.5),
+          wide ? 1.05 : 0.55,
+          clamp(focusZ, -HALF_W + 1.5, HALF_W - 1.5),
+        );
+      }
+      targetFov = wide ? 56 : 62;
+      followRate = 6.5;
+      fovRate = 8;
+    } else if (cameraMode === 'broadcast') {
+      // Low side-on TV camera at the front of the stand: follows the ball along the pitch and tilts across it
+      // to keep play in frame, with the goals, stands and sky all in view.
+      const goalProx = clamp((Math.abs(bx) - 22) / 16, 0, 1);
+      const followX = clamp(bx + clamp(b.vx * 0.22, -3.5, 3.5), -HALF_L + 8, HALF_L - 8);
+      targetPos.set(
+        followX * 0.9,
+        (wide ? 5.4 : 6.8) - (wide ? 0.8 : 0.6) * goalProx,
+        HALF_W + 5.8,
+      );
+      targetLook.set(followX * 0.95, 0.7, clamp(bz * 0.9, -HALF_W + 3, HALF_W - 3));
+      targetFov = wide ? 50 - 4 * goalProx : 56;
+      followRate = 4.6;
+      fovRate = 6;
+    } else if (wide) {
+      // Tactical: high wide camera that tracks the ball and eases closer near the goals.
       const tx = clamp(bx + clamp(b.vx * 0.18, -5, 5), -HALF_L + 6, HALF_L - 6);
       const goalProx = clamp((Math.abs(bx) - 23) / 15, 0, 1);
       targetPos.set(tx, 28 - 1.8 * goalProx, bz + 27 - 2.4 * goalProx);
@@ -1107,7 +1338,7 @@ export function createMatchView(container: HTMLElement, kits: Kits): MatchView {
       targetFov = 42 - 2 * goalProx;
       followRate = 3.6;
     } else {
-      // Behind-the-ball camera for portrait screens: the ball sits above the touch controls.
+      // Tactical on portrait screens: high behind-the-ball view, with the ball above the touch controls.
       targetPos.set(
         clamp(bx - userDir * 18, -HALF_L - 6, HALF_L + 6),
         16.5,
@@ -1130,14 +1361,24 @@ export function createMatchView(container: HTMLElement, kits: Kits): MatchView {
       const k = 1 - Math.exp(-dt * followRate);
       camPos.lerp(targetPos, k);
       camLook.lerp(targetLook, k);
-      fov += (targetFov - fov) * Math.min(1, dt * 6);
+      fov += (targetFov - fov) * Math.min(1, dt * fovRate);
+    }
+    const near = cameraMode === 'firstperson' && ctrl ? 0.07 : 0.35;
+    let needsProjection = false;
+    if (camera.near !== near) {
+      camera.near = near;
+      needsProjection = true;
     }
     camera.position.copy(camPos);
+    camera.up.set(0, 1, 0);
     camera.lookAt(camLook);
+    // A light head roll while running in first person adds life without getting in the way.
+    if (cameraMode === 'firstperson' && ctrl) camera.rotation.z += Math.sin(ctrl.phase) * ctrlSpeedAmp * 0.004;
     if (Math.abs(camera.fov - fov) > 0.01) {
       camera.fov = fov;
-      camera.updateProjectionMatrix();
+      needsProjection = true;
     }
+    if (needsProjection) camera.updateProjectionMatrix();
 
     renderer.render(scene, camera);
   };
@@ -1180,5 +1421,5 @@ export function createMatchView(container: HTMLElement, kits: Kits): MatchView {
       .catch(() => undefined);
   }
 
-  return { resize, setDpr, render, pitchAt, dispose };
+  return { resize, setDpr, setCameraMode, render, pitchAt, pointerAim, dispose };
 }
