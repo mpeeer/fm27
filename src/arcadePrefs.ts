@@ -1,13 +1,15 @@
 import { DIFFICULTIES, HALF_LENGTHS, type Difficulty, type HalfLength } from './game/arcade';
+import { isCameraMode, type CameraMode } from './game/cameraModes';
 
 export interface ArcadePrefs {
   difficulty: Difficulty;
   halfLength: HalfLength;
+  camera: CameraMode;
 }
 
 export const ARCADE_PREFS_KEY = 'football27-arcade-v1';
 
-const DEFAULTS: ArcadePrefs = { difficulty: 'Semi-Pro', halfLength: 'normal' };
+const DEFAULTS: ArcadePrefs = { difficulty: 'Semi-Pro', halfLength: 'normal', camera: 'pitch' };
 
 export function loadArcadePrefs(): ArcadePrefs {
   try {
@@ -16,7 +18,8 @@ export function loadArcadePrefs(): ArcadePrefs {
     const parsed = JSON.parse(raw) as Partial<ArcadePrefs>;
     const difficulty = DIFFICULTIES.includes(parsed.difficulty as Difficulty) ? (parsed.difficulty as Difficulty) : DEFAULTS.difficulty;
     const halfLength = HALF_LENGTHS.some((h) => h.id === parsed.halfLength) ? (parsed.halfLength as HalfLength) : DEFAULTS.halfLength;
-    return { difficulty, halfLength };
+    const camera = isCameraMode(parsed.camera) ? parsed.camera : DEFAULTS.camera;
+    return { difficulty, halfLength, camera };
   } catch {
     return { ...DEFAULTS };
   }

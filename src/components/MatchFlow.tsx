@@ -17,6 +17,7 @@ import {
 } from '../game/arcade';
 import type { Career, ClubBrand, Fixture, FormationId, MatchReport, Player, PositionCode } from '../game/types';
 import type { ArcadePrefs } from '../arcadePrefs';
+import { CAMERA_MODES, type CameraMode } from '../game/cameraModes';
 import { Crest } from './Crest';
 import { PlayableMatch } from './PlayableMatch';
 
@@ -262,6 +263,8 @@ export function MatchFlow({ career, fixture, prefs, onChangePrefs, onFormation, 
         awayClub={awayClub}
         homeName={teamShortName(fixture.homeTeamId)}
         awayName={teamShortName(fixture.awayTeamId)}
+        initialCamera={prefs.camera}
+        onCameraChange={(camera: CameraMode) => applyPref({ camera })}
         onExit={onExit}
         onSimulateRest={handleSimulateRest}
         onFullTime={handleFullTime}
@@ -322,6 +325,24 @@ export function MatchFlow({ career, fixture, prefs, onChangePrefs, onFormation, 
               </div>
             </div>
             <div className="pm-field">
+              <span className="pm-label">Camera</span>
+              <div className="seg-row">
+                {CAMERA_MODES.map((cam) => (
+                  <button
+                    key={cam.id}
+                    className={`seg-btn${prefs.camera === cam.id ? ' active' : ''}`}
+                    onClick={() => applyPref({ camera: cam.id })}
+                    aria-pressed={prefs.camera === cam.id}
+                  >
+                    {cam.label}
+                  </button>
+                ))}
+              </div>
+              <p className="pm-hint">
+                {CAMERA_MODES.find((cam) => cam.id === prefs.camera)?.blurb} Press <b>C</b> in a match to change camera.
+              </p>
+            </div>
+            <div className="pm-field">
               <span className="pm-label">Difficulty</span>
               <div className="seg-row">
                 {DIFFICULTIES.map((d: Difficulty) => (
@@ -367,7 +388,7 @@ export function MatchFlow({ career, fixture, prefs, onChangePrefs, onFormation, 
               Move with the mouse to run toward the pointer, or use WASD / arrow keys. <b>Left click</b> passes and tackles;
               hold <b>Right click</b> to fill the power bar, move the pointer to aim, then release to shoot. <b>Shift</b>{' '}
               sprints. <b>Middle click</b> switches player. On the keyboard, <b>E</b> passes, hold <b>Space</b> shoots (aim with
-              Up / Down), <b>Tab</b> switches player, <b>H</b> shows the controls, and <b>Esc</b> pauses.
+              the arrow keys), <b>Tab</b> switches player, <b>C</b> changes camera, <b>H</b> shows the controls, and <b>Esc</b> pauses.
             </p>
           </div>
 

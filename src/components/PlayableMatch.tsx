@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, CircleStop, Keyboard, Pause, Play, SkipForward } from 'lucide-react';
+import { ArrowLeft, Camera, CircleStop, Keyboard, Pause, Play, SkipForward } from 'lucide-react';
 import { clamp } from '../game/format';
 import {
   arcadePossession,
@@ -14,6 +14,7 @@ import {
 } from '../game/arcade';
 import { buildKits, createMatchView, type MatchView } from '../game/arcade3d';
 import { drawRadar } from '../game/radar';
+import { attackDirFor, cameraAlongPitch, cameraModeOption, isWideView, nextCameraMode, type CameraMode } from '../game/cameraModes';
 import type { ClubBrand, MatchReport } from '../game/types';
 import { Crest } from './Crest';
 
@@ -23,6 +24,8 @@ interface PlayableMatchProps {
   awayClub: ClubBrand;
   homeName: string;
   awayName: string;
+  initialCamera: CameraMode;
+  onCameraChange: (camera: CameraMode) => void;
   onExit: () => void;
   onSimulateRest: (report: MatchReport) => void;
   onFullTime: (report: MatchReport) => void;
@@ -56,8 +59,9 @@ const KEY_CHIPS: KeyChip[] = [
   { keys: 'Left click / E', label: 'Pass / Tackle', mouse: true },
   { keys: 'Right click (hold)', label: 'Shoot and aim', mouse: true },
   { keys: 'Space (hold)', label: 'Shoot' },
-  { keys: 'Up / Down + Space', label: 'Aim shot' },
+  { keys: 'Arrows + Space', label: 'Aim shot' },
   { keys: 'Middle click / Tab', label: 'Switch player', mouse: true },
+  { keys: 'C', label: 'Change camera' },
   { keys: 'H', label: 'Controls' },
   { keys: 'Esc', label: 'Pause' },
 ];
@@ -72,13 +76,22 @@ const QUICK_CHIPS: KeyChip[] = [
 
 const ROLE_LABEL: Record<string, string> = { GK: 'Goalkeeper', DEF: 'Defender', MID: 'Midfielder', FWD: 'Forward' };
 const CONTROLS_SEEN_KEY = 'f27.match.controlsSeen';
-// Mouse tuning: the player parks inside the steer dead zone, the pointer switches from keyboard after this travel,
-// and aiming uses the pointer's ground position six metres either side of the ball's lane for the two corners.
+// Mouse tuning: the player parks inside the steer dead zone, and the pointer switches from keyboard after this travel.
 const MOUSE_STEER_DEADZONE = 1.15;
 const MOUSE_SWITCH_DISTANCE = 6;
-const MOUSE_AIM_RANGE = 6;
 
-export function PlayableMatch({ initialState, homeClub, awayClub, homeName, awayName, onExit, onSimulateRest, onFullTime }: PlayableMatchProps) {
+export function PlayableMatch({
+  initialState,
+  homeClub,
+  awayClub,
+  homeName,
+  awayName,
+  initialCamera,
+  onCameraChange,
+  onExit,
+  onSimulateRest,
+  onFullTime,
+}: PlayableMatchProps) {
   const stateRef = useRef<ArcadeState>(initialState);
   const state = stateRef.current;
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -102,15 +115,19 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
   const radarRef = useRef<HTMLCanvasElement>(null);
   const smoothRef = useRef({ x: 0, y: 0 });
   const qualityRef = useRef(1);
+  const wideRef = useRef(true);
   const lastEvIndexRef = useRef(-1);
   const pillTimerRef = useRef(0);
   const helpOpenRef = useRef(false);
+  const cameraRef = useRef<CameraMode>(initialCamera);
   const onFullTimeRef = useRef(onFullTime);
   const onSimulateRestRef = useRef(onSimulateRest);
   const onExitRef = useRef(onExit);
+  const onCameraChangeRef = useRef(onCameraChange);
   onFullTimeRef.current = onFullTime;
   onSimulateRestRef.current = onSimulateRest;
   onExitRef.current = onExit;
+  onCameraChangeRef.current = onCameraChange;
 
   const kits = useMemo(() => buildKits(homeClub, awayClub), [homeClub, awayClub]);
   const kitsRef = useRef(kits);
@@ -119,6 +136,10 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
   const [paused, setPaused] = useState(false);
   const [glError, setGlError] = useState(false);
   const [eventPill, setEventPill] = useState('');
+  const [cameraMode, setCameraMode] = useState<CameraMode>(initialCamera);
+  const [cameraToast, setCameraToast] = useState<CameraMode | null>(null);
+  const cameraToastTimerRef = useRef(0);
+  const cameraModeInfo = cameraModeOption(cameraMode);
   const [showControls, setShowControls] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem(CONTROLS_SEEN_KEY) !== '1';
@@ -168,6 +189,17 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
     setShowControls(false);
     markControlsSeen();
   }, [markControlsSeen]);
+
+  const cycleCamera = useCallback(() => {
+    const next = nextCameraMode(cameraRef.current);
+    cameraRef.current = next;
+    setCameraMode(next);
+    viewRef.current?.setCameraMode(next);
+    onCameraChangeRef.current(next);
+    setCameraToast(next);
+    window.clearTimeout(cameraToastTimerRef.current);
+    cameraToastTimerRef.current = window.setTimeout(() => setCameraToast(null), 1500);
+  }, []);
 
   // Keep the HUD in sync with the engine (throttled).
   const syncHud = useCallback(() => {
@@ -222,7 +254,13 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
     });
   }, []);
 
-  useEffect(() => () => window.clearTimeout(pillTimerRef.current), []);
+  useEffect(
+    () => () => {
+      window.clearTimeout(pillTimerRef.current);
+      window.clearTimeout(cameraToastTimerRef.current);
+    },
+    [],
+  );
 
   // 3D view lifecycle: create the Three.js scene on the canvas wrap, keep it sized, dispose on exit.
   useEffect(() => {
@@ -237,11 +275,15 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
       setGlError(true);
       return;
     }
+    view.setCameraMode(cameraRef.current);
     viewRef.current = view;
     const resize = () => {
       const rect = wrap.getBoundingClientRect();
       const dpr = Math.min(1.5, window.devicePixelRatio || 1) * qualityRef.current;
-      view?.resize(Math.max(200, rect.width), Math.max(160, rect.height), dpr);
+      const width = Math.max(200, rect.width);
+      const height = Math.max(160, rect.height);
+      wideRef.current = isWideView(width, height);
+      view?.resize(width, height, dpr);
     };
     resize();
     const ro = new ResizeObserver(resize);
@@ -291,6 +333,11 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
       if (pausedRef.current || helpOpenRef.current) return;
       if (code === 'KeyH') {
         if (!e.repeat) setShowControls(true);
+        e.preventDefault();
+        return;
+      }
+      if (code === 'KeyC') {
+        if (!e.repeat) cycleCamera();
         e.preventDefault();
         return;
       }
@@ -355,7 +402,7 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
       window.removeEventListener('blur', blur);
       document.removeEventListener('visibilitychange', vis);
     };
-  }, [setPause, closeControls]);
+  }, [setPause, closeControls, cycleCamera]);
 
   // Mouse: the pointer steers the controlled player; left, right and middle buttons mirror E, Space and Tab.
   useEffect(() => {
@@ -474,23 +521,33 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
         const view = viewRef.current;
         const keyX = (k.right ? 1 : 0) - (k.left ? 1 : 0);
         const keyY = (k.down ? 1 : 0) - (k.up ? 1 : 0);
-        let rawX = clamp(keyX + t.x, -1, 1);
-        let rawY = clamp(keyY + t.y, -1, 1);
+        const padX = clamp(keyX + t.x, -1, 1);
+        const padY = clamp(keyY + t.y, -1, 1);
+        const dir = attackDirFor(s.userTeam, s.half);
+        const stickActive = Math.abs(t.x) > 0.01 || Math.abs(t.y) > 0.01;
+        // Mouse aim only applies while the stick is idle; a touch stick always uses stick aim.
+        const pointerActive = m.mode === 'mouse' && !stickActive;
+        // On-pitch cameras look down the pitch, so keys and the stick turn to match the screen:
+        // forward runs toward the goal and right runs across the pitch. Mouse input is already screen based.
+        const alongPitch = cameraAlongPitch(cameraRef.current, wideRef.current);
+        let rawX = alongPitch ? -padY * dir : padX;
+        let rawY = alongPitch ? padX * dir : padY;
         const chargingNow = k.shoot || m.shoot;
-        if (view && m.mode === 'mouse') {
-          // While charging, the pointer's lane across the pitch sets the aim relative to the ball, so either
-          // corner is reachable from anywhere (and in either camera). In open play he runs toward the pointer.
-          let hit: { x: number; y: number } | null = null;
-          if (chargingNow || (rawX === 0 && rawY === 0 && m.inside)) hit = view.pitchAt(m.x, m.y);
-          if (chargingNow && hit) m.aimY = clamp((hit.y - s.ball.y) / MOUSE_AIM_RANGE, -1, 1);
-          if (rawX === 0 && rawY === 0 && m.inside && hit) {
+        if (view && pointerActive) {
+          if (chargingNow) {
+            const aim = view.pointerAim(m.x, m.y, dir, s.ball.y);
+            if (aim !== null) m.aimY = aim;
+          }
+          if (padX === 0 && padY === 0 && m.inside) {
+            const hit = view.pitchAt(m.x, m.y);
             const ctrl = s.players.find((p) => p.id === s.controlledId);
-            if (ctrl) {
+            if (ctrl && hit) {
               const dx = hit.x - ctrl.x;
               const dy = hit.y - ctrl.y;
               const d = Math.hypot(dx, dy);
               // A small dead zone around the player lets the pointer park him instead of making him jitter.
-              if (d > MOUSE_STEER_DEADZONE) {
+              // A click always takes the exact direction to the pointer so a short pass is not lost.
+              if (d > 0.05 && (m.passPending || d > MOUSE_STEER_DEADZONE)) {
                 rawX = dx / d;
                 rawY = dy / d;
               }
@@ -510,6 +567,12 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
         if (rawX === 0 && Math.abs(sm.x) < 0.04) sm.x = 0;
         if (rawY === 0 && Math.abs(sm.y) < 0.04) sm.y = 0;
 
+        let aimY: number | undefined;
+        if (pointerActive) aimY = m.aimY;
+        else if (alongPitch) {
+          // Across the goal is left/right on screen in on-pitch views; Up/Down still work as a fallback.
+          aimY = Math.abs(padX) > 0.2 ? clamp(padX * dir, -1, 1) : clamp(padY, -1, 1);
+        }
         let steps = 0;
         while (acc >= step && steps < 5) {
           acc -= step;
@@ -524,7 +587,7 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
             shootDown: k.shoot || m.shoot,
             shootUp: first && e.shootUp,
             switchPlayer: first && e.switchPlayer,
-            aimY: m.mode === 'mouse' ? m.aimY : undefined,
+            aimY,
           };
           stepArcade(s, step, input, false);
           if (s.status === 'fulltime') break;
@@ -603,6 +666,9 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
       }
       touchRef.current.x = dx;
       touchRef.current.y = dy;
+      // Touching the stick takes movement and aim back from the mouse, even on a hybrid device.
+      mouseRef.current.mode = 'keyboard';
+      mouseRef.current.travel = 0;
       setStick({ x: dx, y: dy, active: true });
     };
     if (event.type === 'pointerdown') {
@@ -669,8 +735,8 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
   const showKickoff = hud.status === 'kickoff';
   const keyChips = mouseCapable ? KEY_CHIPS : KEY_CHIPS.filter((chip) => !chip.mouse);
   const controlsNote = mouseCapable
-    ? `Move the mouse to run toward the pointer. Left click passes or tackles. Hold right click to fill the power bar, move the pointer to aim, then release to shoot. On the keyboard, use WASD or arrows, E to pass, and hold Space to shoot with Up / Down to aim.${touchMode ? ' On a touch screen, use the left stick and the Sprint, Switch, Pass and Shoot buttons.' : ''}`
-    : 'Left stick moves. Sprint runs. Pass passes and tackles. Hold Shoot to fill the power bar, push the stick up or down to aim, then release.';
+    ? `Move the mouse to run toward the pointer. Left click passes or tackles. Hold right click to fill the power bar, move the pointer to aim, then release to shoot. On the keyboard, use WASD or arrows, E to pass, and hold Space to shoot and aim with the arrow keys or mouse. Press C or use the camera button to change the view.${touchMode ? ' On a touch screen, use the left stick and the Sprint, Switch, Pass and Shoot buttons.' : ''}`
+    : 'Left stick moves. Sprint runs. Pass passes and tackles. Hold Shoot to fill the power bar, push the stick to aim, then release. Use the camera button to change the view.';
 
   const statRows: { label: string; home: number | string; away: number | string }[] = [
     { label: 'Possession', home: `${homePoss}%`, away: `${awayPoss}%` },
@@ -746,7 +812,13 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
             <i>
               <b style={{ width: `${Math.round(hud.charge * 100)}%` }} />
             </i>
-            <span className="charge-aim">{touchMode ? 'Aim: stick ↑ ↓' : 'Aim: mouse / ↑ ↓'}</span>
+            <span className="charge-aim">{touchMode ? 'Aim: stick' : 'Aim: mouse / arrows'}</span>
+          </div>
+        )}
+
+        {cameraToast && (
+          <div className="cam-toast" role="status">
+            <Camera size={13} /> Camera: {cameraModeOption(cameraToast).label}
           </div>
         )}
 
@@ -903,6 +975,16 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
       )}
 
       <div className="play-actions">
+        <button
+          type="button"
+          className="play-icon-btn cam-btn"
+          onClick={cycleCamera}
+          aria-label={`Change camera. Current view: ${cameraModeInfo.label}`}
+          title={`Camera: ${cameraModeInfo.label} (C)`}
+        >
+          <Camera size={18} />
+          <span className="cam-btn-label">{cameraModeInfo.short}</span>
+        </button>
         <button
           type="button"
           className="play-icon-btn"
