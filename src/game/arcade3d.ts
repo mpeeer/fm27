@@ -19,6 +19,8 @@ export interface Kits {
   awayGk: Kit;
 }
 
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
 function hexToRgb(hex: string): [number, number, number] {
   const clean = hex.replace('#', '').trim();
   const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean.padEnd(6, '0').slice(0, 6);
@@ -531,9 +533,9 @@ interface PlayerRig {
   kneeR: THREE.Group;
   armL: THREE.Group;
   armR: THREE.Group;
-  shadow: THREE.Mesh;
   phase: number;
   yaw: number;
+  lean: number;
 }
 
 interface PlayerGeos {
@@ -577,7 +579,6 @@ function buildPlayerRig(
   number: number,
   textColour: string,
   geos: PlayerGeos,
-  shadowMat: THREE.Material,
 ): PlayerRig {
   const root = new THREE.Group();
   root.scale.setScalar(RIG_SCALE);
@@ -618,9 +619,6 @@ function buildPlayerRig(
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
   });
-  const frontNum = new THREE.Mesh(geos.number, numMat);
-  frontNum.position.set(0, 1.39, 0.214);
-  upper.add(frontNum);
   const backNum = new THREE.Mesh(geos.number, numMat);
   backNum.position.set(0, 1.39, -0.214);
   backNum.rotation.y = Math.PI;
@@ -643,9 +641,6 @@ function buildPlayerRig(
   const left = makeLeg(-0.105);
   const right = makeLeg(0.105);
 
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9), shadowMat);
-  shadow.rotation.x = -Math.PI / 2;
-
   return {
     id,
     root,
@@ -656,9 +651,9 @@ function buildPlayerRig(
     kneeR: right.knee,
     armL,
     armR,
-    shadow,
     phase: 0,
     yaw: 0,
+    lean: 0,
   };
 }
 
@@ -668,7 +663,10 @@ function buildPlayerRig(
 
 export interface MatchView {
   resize(width: number, height: number, dpr: number): void;
-  render(state: ArcadeState, dt: number, now: number): void;
+  /** Change only the render resolution while the match runs (adaptive quality). */
+  setDpr(dpr: number): void;
+  /** alpha is the position in the current fixed step (0..1); the view interpolates motion between steps. */
+  render(state: ArcadeState, dt: number, now: number, alpha?: number, stepLen?: number): void;
   dispose(): void;
 }
 
@@ -676,7 +674,9 @@ const HALF_L = PITCH_L / 2;
 const HALF_W = PITCH_W / 2;
 
 export function createMatchView(container: HTMLElement, kits: Kits): MatchView {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+  // MSAA helps at 1x pixel density; high-density screens stay sharp with a capped pixel ratio and run faster without it.
+  const highDensity = typeof window !== 'undefined' && (window.devicePixelRatio || 1) >= 1.5;
+  const renderer = new THREE.WebGLRenderer({ antialias: !highDensity, alpha: false, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
@@ -814,6 +814,11 @@ export function createMatchView(container: HTMLElement, kits: Kits): MatchView {
   const rigs: PlayerRig[] = [];
   const rigById = new Map<string, PlayerRig>();
   let rigsBuilt = false;
+  // All 22 player blob shadows share one instanced mesh, so they cost a single draw call.
+  const shadowGeo = new THREE.PlaneGeometry(1.9, 1.9);
+  shadowGeo.rotateX(-Math.PI / 2);
+  const shadowDummy = new THREE.Object3D();
+  let playerShadows: THREE.InstancedMesh | null = null;
 
   const buildRigs = (state: ArcadeState) => {
     state.players.forEach((p, i) => {
@@ -829,14 +834,16 @@ export function createMatchView(container: HTMLElement, kits: Kits): MatchView {
         p.number,
         kit.text,
         geos,
-        shadowMat,
       );
       rig.phase = (i * 0.73) % 6;
       rigs.push(rig);
       rigById.set(p.id, rig);
       scene.add(rig.root);
-      scene.add(rig.shadow);
     });
+    playerShadows = new THREE.InstancedMesh(shadowGeo, shadowMat, state.players.length);
+    playerShadows.renderOrder = 1;
+    playerShadows.frustumCulled = false;
+    scene.add(playerShadows);
     rigsBuilt = true;
   };
 
@@ -910,30 +917,57 @@ export function createMatchView(container: HTMLElement, kits: Kits): MatchView {
   // View state.
   let aspect = 16 / 9;
   let disposed = false;
+  let viewW = 1;
+  let viewH = 1;
+  let dprBase = 1;
   let camPos = new THREE.Vector3(0, 26, 45);
   let camLook = new THREE.Vector3(0, 0, -4.5);
   let camReady = false;
   let fov = 38;
   let ballH = 0;
+  let lastBallVx = 0;
+  let lastBallVy = 0;
+  let markerReady = false;
+  const markerPos = new THREE.Vector3();
   const targetPos = new THREE.Vector3();
   const targetLook = new THREE.Vector3();
+
+  const applyResolution = () => {
+    renderer.setPixelRatio(clamp(dprBase, 0.6, 1.5));
+    renderer.setSize(Math.max(1, Math.round(viewW)), Math.max(1, Math.round(viewH)), false);
+  };
 
   const resize = (width: number, height: number, dpr: number) => {
     if (disposed) return;
     aspect = Math.max(0.3, width / Math.max(1, height));
-    renderer.setPixelRatio(Math.min(2, Math.max(1, dpr)));
-    renderer.setSize(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)), false);
+    viewW = Math.max(1, width);
+    viewH = Math.max(1, height);
+    dprBase = dpr;
+    applyResolution();
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
   };
 
-  const render = (state: ArcadeState, dtRaw: number, now: number) => {
+  const setDpr = (dpr: number) => {
+    if (disposed) return;
+    dprBase = dpr;
+    applyResolution();
+  };
+
+  const render = (state: ArcadeState, dtRaw: number, now: number, alpha = 1, stepLen = 1 / 60) => {
     if (disposed || renderer.getContext().isContextLost()) return;
     if (!rigsBuilt) buildRigs(state);
     const dt = Math.min(0.1, Math.max(0, dtRaw));
     const b = state.ball;
-    const bx = b.x - HALF_L;
-    const bz = b.y - HALF_W;
+    // Draw slightly in the past between fixed simulation steps so motion stays smooth at any refresh rate.
+    const back = state.status === 'live' ? stepLen * (1 - clamp(alpha, 0, 1)) : 0;
+    // A pass or shot changes the ball velocity in one step; do not extrapolate the ball backwards on that frame.
+    const ballJumped = Math.abs(b.vx - lastBallVx) + Math.abs(b.vy - lastBallVy) > 5;
+    lastBallVx = b.vx;
+    lastBallVy = b.vy;
+    const bBack = ballJumped ? 0 : back;
+    const bx = clamp(b.x - b.vx * bBack, -1.5, PITCH_L + 1.5) - HALF_L;
+    const bz = clamp(b.y - b.vy * bBack, -1.5, PITCH_W + 1.5) - HALF_W;
     const playing = state.status !== 'halftime' && state.status !== 'fulltime';
 
     // ---- Players ----
@@ -941,7 +975,9 @@ export function createMatchView(container: HTMLElement, kits: Kits): MatchView {
       const p = state.players[i];
       const rig = rigs[i];
       if (!rig) continue;
-      rig.root.position.set(p.x - HALF_L, 0, p.y - HALF_W);
+      const px = clamp(p.x - p.vx * back, 0.1, PITCH_L - 0.1) - HALF_L;
+      const pz = clamp(p.y - p.vy * back, 0.1, PITCH_W - 0.1) - HALF_W;
+      rig.root.position.set(px, 0, pz);
       const speed = Math.hypot(p.vx, p.vy);
       let dx = p.dirX;
       let dz = p.dirY;
@@ -955,7 +991,7 @@ export function createMatchView(container: HTMLElement, kits: Kits): MatchView {
         let diff = targetYaw - rig.yaw;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        rig.yaw += diff * Math.min(1, dt * 11);
+        rig.yaw += diff * Math.min(1, dt * 13);
       }
       rig.root.rotation.y = rig.yaw;
 
@@ -968,9 +1004,18 @@ export function createMatchView(container: HTMLElement, kits: Kits): MatchView {
       rig.kneeR.rotation.x = Math.max(0, Math.sin(rig.phase + 0.85 + Math.PI)) * amp * 1.1;
       rig.armL.rotation.x = -swing * amp * 0.78;
       rig.armR.rotation.x = swing * amp * 0.78;
+      // Sprint lean, a light torso twist with each stride and a slow idle sway keep the rigs alive.
+      rig.lean += (Math.min(0.2, speed * 0.024) - rig.lean) * Math.min(1, dt * 7);
+      rig.upper.rotation.x = rig.lean;
+      rig.upper.rotation.y = Math.sin(rig.phase) * amp * 0.07 + Math.sin(now / 900 + i * 1.7) * 0.025 * (1 - amp);
       rig.upper.position.y = Math.abs(Math.cos(rig.phase)) * 0.028 * amp;
-      rig.shadow.position.set(rig.root.position.x, 0.022, rig.root.position.z);
+      if (playerShadows) {
+        shadowDummy.position.set(px, 0.022, pz);
+        shadowDummy.updateMatrix();
+        playerShadows.setMatrixAt(i, shadowDummy.matrix);
+      }
     }
+    if (playerShadows) playerShadows.instanceMatrix.needsUpdate = true;
 
     // ---- Ball ----
     const ballSpeed = Math.hypot(b.vx, b.vy);
@@ -989,12 +1034,24 @@ export function createMatchView(container: HTMLElement, kits: Kits): MatchView {
     const ctrl = rigById.get(state.controlledId);
     if (ctrl && playing) {
       marker.visible = true;
-      marker.position.set(ctrl.root.position.x, 0, ctrl.root.position.z);
+      const mx = ctrl.root.position.x;
+      const mz = ctrl.root.position.z;
+      if (!markerReady || Math.hypot(mx - markerPos.x, mz - markerPos.z) > 5.5) {
+        markerPos.set(mx, 0, mz);
+        markerReady = true;
+      } else {
+        // Glide between nearby players instead of teleporting on every switch.
+        const k = 1 - Math.exp(-dt * 22);
+        markerPos.x += (mx - markerPos.x) * k;
+        markerPos.z += (mz - markerPos.z) * k;
+      }
+      marker.position.set(markerPos.x, 0, markerPos.z);
       const pulse = 1 + Math.sin(now / 170) * 0.07;
       ring.scale.setScalar(pulse);
       arrow.position.y = 2.72 + Math.sin(now / 250) * 0.09;
     } else {
       marker.visible = false;
+      markerReady = false;
     }
 
     // ---- Shot aim guide ----
@@ -1016,30 +1073,31 @@ export function createMatchView(container: HTMLElement, kits: Kits): MatchView {
     }
 
     // ---- Camera ----
-    const leadX = bx + Math.max(-7, Math.min(7, b.vx * 0.22));
     let targetFov: number;
     let followRate: number;
     if (aspect >= 1.15) {
-      // Tracking broadcast camera: follows the ball along the pitch and across its width.
-      const tx = Math.max(-HALF_L + 6, Math.min(HALF_L - 6, leadX));
-      targetPos.set(tx, 28, bz + 27);
-      targetLook.set(tx, 0.4, bz - 7);
-      targetFov = 42;
-      followRate = 3.4;
+      // Tracking broadcast camera: follows the ball along the pitch and across its width,
+      // and eases lower and closer as play reaches either penalty area.
+      const tx = clamp(bx + clamp(b.vx * 0.18, -5, 5), -HALF_L + 6, HALF_L - 6);
+      const goalProx = clamp((Math.abs(bx) - 23) / 15, 0, 1);
+      targetPos.set(tx, 28 - 1.8 * goalProx, bz + 27 - 2.4 * goalProx);
+      targetLook.set(tx, 0.4, bz - 7 - 1.4 * goalProx);
+      targetFov = 42 - 2 * goalProx;
+      followRate = 3.6;
     } else {
       // Behind-the-ball camera for portrait screens: the ball sits above the touch controls.
       targetPos.set(
-        Math.max(-HALF_L - 6, Math.min(HALF_L + 6, bx - userDir * 18)),
+        clamp(bx - userDir * 18, -HALF_L - 6, HALF_L + 6),
         16.5,
-        Math.max(-HALF_W + 5, Math.min(HALF_W - 5, bz * 0.94 + 2)),
+        clamp(bz * 0.94 + 2, -HALF_W + 5, HALF_W - 5),
       );
       targetLook.set(
-        Math.max(-HALF_L, Math.min(HALF_L, bx + userDir * 4.5)),
+        clamp(bx + userDir * 4.5, -HALF_L, HALF_L),
         0.5,
-        Math.max(-HALF_W + 4, Math.min(HALF_W - 4, bz * 0.96)),
+        clamp(bz * 0.96, -HALF_W + 4, HALF_W - 4),
       );
       targetFov = 52;
-      followRate = 4.2;
+      followRate = 4.4;
     }
     if (!camReady) {
       camPos.copy(targetPos);
@@ -1100,5 +1158,5 @@ export function createMatchView(container: HTMLElement, kits: Kits): MatchView {
       .catch(() => undefined);
   }
 
-  return { resize, render, dispose };
+  return { resize, setDpr, render, dispose };
 }
