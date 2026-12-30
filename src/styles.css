@@ -24,7 +24,7 @@
   --blue-soft: #e6ecfb;
   --shadow: 0 18px 40px -26px rgba(14, 44, 43, 0.35);
   --font-display: 'Barlow Condensed', 'Arial Narrow', Impact, sans-serif;
-  --font-body: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-body: 'Barlow', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
 * {

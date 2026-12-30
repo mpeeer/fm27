@@ -28,7 +28,7 @@ const SOFTWARE_NOTICES = [
   { name: 'React DOM 19', use: 'Web renderer', licence: 'MIT', note: 'Copyright Meta Platforms, Inc. and affiliates.' },
   { name: 'Lucide React', use: 'Icon set', licence: 'ISC', note: 'Copyright Lucide Contributors.' },
   { name: 'Barlow Condensed', use: 'Display typeface', licence: 'SIL OFL 1.1', note: 'Copyright The Barlow Project Authors.' },
-  { name: 'Manrope', use: 'Body typeface', licence: 'SIL OFL 1.1', note: 'Copyright The Manrope Project Authors.' },
+  { name: 'Barlow', use: 'Body typeface', licence: 'SIL OFL 1.1', note: 'Copyright The Barlow Project Authors.' },
   { name: 'Fontsource', use: 'Self-hosted font loading', licence: 'MIT', note: 'Fontsource package loaders.' },
   { name: 'Vite', use: 'Development server and bundler', licence: 'MIT', note: 'Copyright VoidZero Inc. and Vite contributors.' },
   { name: '@vitejs/plugin-react', use: 'React fast refresh for Vite', licence: 'MIT', note: 'Copyright Evan You and Vite contributors.' },
@@ -274,7 +274,7 @@ export function LicensingPage({ standalone = false, onBack }: LicensingPageProps
               <div className="licence-note">
                 <h3>SIL Open Font License 1.1</h3>
                 <p>
-                  Barlow Condensed and Manrope are licensed under the SIL Open Font License. They may be used, studied,
+                  Barlow Condensed and Barlow are licensed under the SIL Open Font License. They may be used, studied,
                   modified and redistributed freely, including bundled with software, provided they are not sold by
                   themselves.
                 </p>
@@ -324,7 +324,7 @@ export function LicensingPage({ standalone = false, onBack }: LicensingPageProps
                 Club crests and league logos are official marks used for identification only. They are not part of the
                 MIT licence, and the game’s code-drawn badges appear only as a fallback when a crest image cannot load.
                 The interface, game code and other artwork are original to the project. The bundled typefaces are
-                Barlow Condensed and Manrope, used under the SIL Open Font License and listed in the open-source notices.
+                Barlow Condensed and Barlow, used under the SIL Open Font License and listed in the open-source notices.
               </p>
             </article>
             <article className="charter-card">
