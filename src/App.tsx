@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import {
   answerPlayerChat,
   answerPress,
+  assignPlayerToSlot,
   autoPickUserLineup,
   beginNegotiation,
   createCareer,
@@ -125,13 +126,16 @@ export default function App() {
     setMatchFixture(null);
   }, []);
 
-  const handleContinue = useCallback(() => {
-    if (!savedCareer) return;
-    setCareer(savedCareer);
-    setReveal(null);
-    setScreen('hub');
-    setMatchFixture(null);
-  }, [savedCareer]);
+  const handleContinue = useCallback(
+    (screen: ScreenId = 'hub') => {
+      if (!savedCareer) return;
+      setCareer(savedCareer);
+      setReveal(null);
+      setScreen(screen);
+      setMatchFixture(null);
+    },
+    [savedCareer],
+  );
 
   const handleSaveExit = useCallback(() => {
     if (career) {
@@ -150,6 +154,10 @@ export default function App() {
 
   const handleSwapSlots = useCallback((slotA: string, slotB: string) => {
     setCareer((prev) => (prev ? swapLineupSlots(prev, slotA, slotB) : prev));
+  }, []);
+
+  const handleAssignSlot = useCallback((slotId: string, playerId: string) => {
+    setCareer((prev) => (prev ? assignPlayerToSlot(prev, slotId, playerId) : prev));
   }, []);
 
   const handleAutoPick = useCallback(() => {
@@ -346,6 +354,7 @@ export default function App() {
             onSell={handleSell}
             onFormation={handleFormation}
             onSwapSlots={handleSwapSlots}
+            onAssignSlot={handleAssignSlot}
             onAutoPick={handleAutoPick}
             onUpdateTactics={handleUpdateTactics}
           />

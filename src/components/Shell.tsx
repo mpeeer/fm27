@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { LogOut } from 'lucide-react';
 import { totalRoundsFor } from '../game/data';
 import { getClub } from '../game/career';
+import { assetUrl } from '../game/clubs';
 import type { Career } from '../game/types';
 import { SCREENS, type ScreenId } from '../navigation';
 import { Crest } from './Crest';
@@ -18,10 +19,13 @@ export function Shell({ career, screen, onNavigate, onSaveExit, children }: Shel
   const club = getClub(career);
   const total = totalRoundsFor(career.leagueId);
   const seasonLabel = `${career.seasonYear}/${String(career.seasonYear + 1).slice(2)}`;
-  const roundLabel = career.seasonComplete ? 'Season complete' : `MD ${Math.min(career.round + 1, total)}/${total}`;
+  const roundLabel = career.seasonComplete ? 'Season complete' : `Matchday ${Math.min(career.round + 1, total)}/${total}`;
 
   return (
     <div className="shell">
+      <img className="shell-bg" src={assetUrl('career-stadium.webp')} alt="" aria-hidden="true" />
+      <span className="shell-bg-shade" aria-hidden="true" />
+
       <header className="shell-top">
         <button className="shell-brand" onClick={() => onNavigate('hub')} aria-label="Football 27 career home">
           <span className="brand-tile" aria-hidden="true">
@@ -29,7 +33,7 @@ export function Shell({ career, screen, onNavigate, onSaveExit, children }: Shel
             <i>27</i>
           </span>
           <span className="brand-text">
-            <strong>FOOTBALL 27</strong>
+            <strong>Football 27</strong>
             <small>Career mode</small>
           </span>
         </button>
@@ -45,7 +49,7 @@ export function Shell({ career, screen, onNavigate, onSaveExit, children }: Shel
                 onClick={() => onNavigate(item.id)}
                 aria-current={active ? 'page' : undefined}
               >
-                <Icon size={17} />
+                <Icon size={16} />
                 <span>{item.label}</span>
               </button>
             );
@@ -54,7 +58,7 @@ export function Shell({ career, screen, onNavigate, onSaveExit, children }: Shel
 
         <div className="shell-right">
           <div className="shell-club">
-            <Crest club={club} size={28} />
+            <Crest club={club} size={30} />
             <div className="shell-club-text">
               <strong>{club.shortName}</strong>
               <small>
@@ -63,7 +67,7 @@ export function Shell({ career, screen, onNavigate, onSaveExit, children }: Shel
             </div>
           </div>
           <button className="shell-exit" onClick={onSaveExit} title="Save and return to the title screen">
-            <LogOut size={17} />
+            <LogOut size={16} />
             <span>Save &amp; exit</span>
           </button>
         </div>

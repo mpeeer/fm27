@@ -8,6 +8,7 @@ import type { Career, NegotiationOffer, Player } from '../game/types';
 import { NegotiationModal } from '../components/NegotiationModal';
 import { CLUB_MAP } from '../game/data';
 import { Crest } from '../components/Crest';
+import { PlayerFace } from '../components/PlayerFace';
 
 interface TransfersPageProps {
   career: Career;
@@ -200,16 +201,21 @@ export function TransfersPage({ career, onBeginNegotiation, onSubmitOffer }: Tra
                   <b>{ovr}</b>
                   <small>{p.position}</small>
                 </div>
-                <div className="tf-name">
-                  <strong>{p.name}</strong>
-                  <small>
-                    {p.age} yrs · {p.nationality} · {p.teamId ? teamShortName(p.teamId) : 'Free agent'}
-                  </small>
-                  {talk && (
-                    <small className={`tf-talk-tag${talk.status === 'collapsed' ? ' is-collapsed' : ''}`}>
-                      {talk.status === 'collapsed' ? 'Talks broken down' : `Talks open · tension ${talk.tension}/100`}
+                <div className="tf-who">
+                  <span className="tf-face">
+                    <PlayerFace name={p.name} />
+                  </span>
+                  <div className="tf-name">
+                    <strong>{p.name}</strong>
+                    <small>
+                      {p.age} yrs · {p.nationality} · {p.teamId ? teamShortName(p.teamId) : 'Free agent'}
                     </small>
-                  )}
+                    {talk && (
+                      <small className={`tf-talk-tag${talk.status === 'collapsed' ? ' is-collapsed' : ''}`}>
+                        {talk.status === 'collapsed' ? 'Talks broken down' : `Talks open · tension ${talk.tension}/100`}
+                      </small>
+                    )}
+                  </div>
                 </div>
                 <div className="tf-club">
                   {club ? (
