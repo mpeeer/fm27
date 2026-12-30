@@ -45,10 +45,10 @@ interface HudState {
 const KEY_CHIPS: { keys: string; label: string }[] = [
   { keys: 'WASD / Arrows', label: 'Move' },
   { keys: 'Shift', label: 'Sprint' },
-  { keys: 'Space', label: 'Pass / Tackle' },
-  { keys: 'K (hold)', label: 'Shoot' },
-  { keys: 'Up / Down + K', label: 'Aim shot' },
-  { keys: 'Q / E', label: 'Switch player' },
+  { keys: 'E', label: 'Pass / Tackle' },
+  { keys: 'Space (hold)', label: 'Shoot' },
+  { keys: 'Up / Down + Space', label: 'Aim shot' },
+  { keys: 'Tab', label: 'Switch player' },
   { keys: 'H', label: 'Controls' },
   { keys: 'Esc', label: 'Pause' },
 ];
@@ -229,7 +229,7 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
       e.target.closest('button, a, input, select, textarea, [role="button"]') !== null;
     const prevent = (e: KeyboardEvent) => {
       if (nativeButtonKey(e)) return;
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) e.preventDefault();
     };
     const down = (e: KeyboardEvent) => {
       const code = e.code;
@@ -239,9 +239,7 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
         e.preventDefault();
         return;
       }
-      if (code === 'Escape' || code === 'KeyP') {
-        // P does nothing while the controls sheet is open, so two overlays can never stack.
-        if (code === 'KeyP' && helpOpenRef.current) return;
+      if (code === 'Escape') {
         const st = stateRef.current.status;
         if (st === 'halftime' || st === 'fulltime') return;
         if (!e.repeat) setPause(!pausedRef.current);
@@ -267,10 +265,12 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
       else if (code === 'ArrowRight' || code === 'KeyD') k.right = true;
       else if (code === 'ShiftLeft' || code === 'ShiftRight') k.sprint = true;
       else if (code === 'Space') {
-        if (!e.repeat) edgesRef.current.pass = true;
-      } else if (code === 'KeyK' || code === 'KeyF' || code === 'KeyJ') {
+        // Space is the shoot button: hold to fill the power bar, release to shoot.
         if (!e.repeat) k.shoot = true;
-      } else if (code === 'KeyQ' || code === 'KeyE') {
+      } else if (code === 'KeyE') {
+        // E passes to a team-mate, or tackles when the other team has the ball.
+        if (!e.repeat) edgesRef.current.pass = true;
+      } else if (code === 'Tab' || code === 'KeyQ') {
         if (!e.repeat) edgesRef.current.switchPlayer = true;
       } else handled = false;
       if (handled) prevent(e);
@@ -283,7 +283,7 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
       else if (code === 'ArrowLeft' || code === 'KeyA') k.left = false;
       else if (code === 'ArrowRight' || code === 'KeyD') k.right = false;
       else if (code === 'ShiftLeft' || code === 'ShiftRight') k.sprint = false;
-      else if (code === 'KeyK' || code === 'KeyF' || code === 'KeyJ') {
+      else if (code === 'Space') {
         if (k.shoot) {
           k.shoot = false;
           edgesRef.current.shootUp = true;
@@ -744,7 +744,7 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
             <p className="overlay-text ctrl-note">
               {touchMode
                 ? 'Left stick moves. Sprint runs. Pass passes and tackles. Hold Shoot to fill the power bar, push the stick up or down to aim, then release.'
-                : 'Hold K to fill the power bar. While it fills, the player stops and Up or Down aims the shot. Release K to shoot.'}
+                : 'Hold Space to fill the power bar. While it fills, the player stops and Up or Down aims the shot. Release Space to shoot.'}
             </p>
             <button type="button" className="btn btn-primary btn-lg" onClick={closeControls} autoFocus>
               <Play size={18} /> {s.status === 'kickoff' ? 'Kick off' : 'Back to match'}
