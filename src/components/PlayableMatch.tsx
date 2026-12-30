@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, CircleStop, Pause, Play, RotateCcw, SkipForward } from 'lucide-react';
+import { ArrowLeft, CircleStop, Keyboard, Pause, Play, SkipForward } from 'lucide-react';
 import { clamp } from '../game/format';
 import {
   arcadePossession,
@@ -13,6 +13,7 @@ import {
   type ArcadeTeamStats,
 } from '../game/arcade';
 import { buildKits, createMatchView, type MatchView } from '../game/arcade3d';
+import { drawRadar } from '../game/radar';
 import type { ClubBrand, MatchReport } from '../game/types';
 import { Crest } from './Crest';
 
@@ -37,8 +38,8 @@ interface HudState {
   stamina: number;
   ctrlName: string;
   ctrlNumber: number;
+  ctrlRole: string;
   lastGoal: ArcadeGoal | null;
-  lastEvent: string;
 }
 
 const KEY_CHIPS: { keys: string; label: string }[] = [
@@ -46,9 +47,17 @@ const KEY_CHIPS: { keys: string; label: string }[] = [
   { keys: 'Shift', label: 'Sprint' },
   { keys: 'Space', label: 'Pass / Tackle' },
   { keys: 'K (hold)', label: 'Shoot' },
+  { keys: 'Up / Down + K', label: 'Aim shot' },
   { keys: 'Q / E', label: 'Switch player' },
+  { keys: 'H', label: 'Controls' },
   { keys: 'Esc', label: 'Pause' },
 ];
+
+// The slim bar along the bottom shows only the four actions used every few seconds.
+const QUICK_CHIPS = KEY_CHIPS.filter((chip) => ['Move', 'Pass / Tackle', 'Shoot', 'Sprint'].includes(chip.label));
+
+const ROLE_LABEL: Record<string, string> = { GK: 'Goalkeeper', DEF: 'Defender', MID: 'Midfielder', FWD: 'Forward' };
+const CONTROLS_SEEN_KEY = 'f27.match.controlsSeen';
 
 export function PlayableMatch({ initialState, homeClub, awayClub, homeName, awayName, onExit, onSimulateRest, onFullTime }: PlayableMatchProps) {
   const stateRef = useRef<ArcadeState>(initialState);
@@ -61,6 +70,12 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
   const pausedRef = useRef(false);
   const finishedRef = useRef(false);
   const glErrorRef = useRef(false);
+  const radarRef = useRef<HTMLCanvasElement>(null);
+  const smoothRef = useRef({ x: 0, y: 0 });
+  const qualityRef = useRef(1);
+  const lastEvIndexRef = useRef(-1);
+  const pillTimerRef = useRef(0);
+  const helpOpenRef = useRef(false);
   const onFullTimeRef = useRef(onFullTime);
   const onSimulateRestRef = useRef(onSimulateRest);
   const onExitRef = useRef(onExit);
@@ -74,6 +89,15 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
 
   const [paused, setPaused] = useState(false);
   const [glError, setGlError] = useState(false);
+  const [eventPill, setEventPill] = useState('');
+  const [showControls, setShowControls] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(CONTROLS_SEEN_KEY) !== '1';
+    } catch {
+      return true;
+    }
+  });
+  helpOpenRef.current = showControls;
   const [touchMode] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window;
@@ -90,8 +114,8 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
     stamina: 1,
     ctrlName: state.players.find((p) => p.id === state.controlledId)?.name ?? '',
     ctrlNumber: state.players.find((p) => p.id === state.controlledId)?.number ?? 0,
+    ctrlRole: state.players.find((p) => p.id === state.controlledId)?.role ?? '',
     lastGoal: null,
-    lastEvent: '',
   }));
 
   const setPause = useCallback((value: boolean) => {
@@ -99,11 +123,37 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
     setPaused(value);
   }, []);
 
+  const markControlsSeen = useCallback(() => {
+    try {
+      window.localStorage.setItem(CONTROLS_SEEN_KEY, '1');
+    } catch {
+      // Storage can be blocked in private mode; the overlay still closes.
+    }
+  }, []);
+
+  const closeControls = useCallback(() => {
+    setShowControls(false);
+    markControlsSeen();
+  }, [markControlsSeen]);
+
   // Keep the HUD in sync with the engine (throttled).
   const syncHud = useCallback(() => {
     const s = stateRef.current;
     const ctrl = s.players.find((p) => p.id === s.controlledId);
-    const ev = s.events.length ? s.events[s.events.length - 1].text : '';
+    const evIndex = s.events.length - 1;
+    const lastEv = evIndex >= 0 ? s.events[evIndex] : null;
+    // Short event pill: saves, corners and big chances show for a moment, then clear.
+    if (s.status === 'live' && lastEv && lastEv.type !== 'goal' && lastEv.type !== 'halftime' && lastEv.type !== 'fulltime') {
+      if (evIndex !== lastEvIndexRef.current) {
+        lastEvIndexRef.current = evIndex;
+        setEventPill(lastEv.text);
+        window.clearTimeout(pillTimerRef.current);
+        pillTimerRef.current = window.setTimeout(() => setEventPill(''), 2400);
+      }
+    } else if (s.status === 'goal' || s.status === 'fulltime' || s.status === 'halftime') {
+      // Allow a fresh message to show once play restarts.
+      lastEvIndexRef.current = -1;
+    }
     setHud((prev) => {
       const minute = Math.min(90, Math.floor(s.minute));
       const next: HudState = {
@@ -116,8 +166,8 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
         stamina: ctrl ? ctrl.stamina : 1,
         ctrlName: ctrl ? ctrl.name : '',
         ctrlNumber: ctrl ? ctrl.number : 0,
+        ctrlRole: ctrl ? ctrl.role : '',
         lastGoal: s.lastGoal,
-        lastEvent: ev,
       };
       if (
         prev.status === next.status &&
@@ -129,7 +179,8 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
         prev.chargeActive === next.chargeActive &&
         Math.abs(prev.stamina - next.stamina) < 0.04 &&
         prev.ctrlName === next.ctrlName &&
-        prev.lastEvent === next.lastEvent &&
+        prev.ctrlNumber === next.ctrlNumber &&
+        prev.ctrlRole === next.ctrlRole &&
         prev.lastGoal === next.lastGoal
       ) {
         return prev;
@@ -137,6 +188,8 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
       return next;
     });
   }, []);
+
+  useEffect(() => () => window.clearTimeout(pillTimerRef.current), []);
 
   // 3D view lifecycle: create the Three.js scene on the canvas wrap, keep it sized, dispose on exit.
   useEffect(() => {
@@ -154,7 +207,8 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
     viewRef.current = view;
     const resize = () => {
       const rect = wrap.getBoundingClientRect();
-      view?.resize(Math.max(200, rect.width), Math.max(160, rect.height), Math.min(2, window.devicePixelRatio || 1));
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1) * qualityRef.current;
+      view?.resize(Math.max(200, rect.width), Math.max(160, rect.height), dpr);
     };
     resize();
     const ro = new ResizeObserver(resize);
@@ -180,14 +234,31 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
     const down = (e: KeyboardEvent) => {
       const code = e.code;
       if (nativeButtonKey(e)) return;
+      if (code === 'Escape' && helpOpenRef.current) {
+        closeControls();
+        e.preventDefault();
+        return;
+      }
       if (code === 'Escape' || code === 'KeyP') {
+        // P does nothing while the controls sheet is open, so two overlays can never stack.
+        if (code === 'KeyP' && helpOpenRef.current) return;
         const st = stateRef.current.status;
         if (st === 'halftime' || st === 'fulltime') return;
         if (!e.repeat) setPause(!pausedRef.current);
         e.preventDefault();
         return;
       }
-      if (pausedRef.current) return;
+      if (code === 'KeyH' && helpOpenRef.current) {
+        closeControls();
+        e.preventDefault();
+        return;
+      }
+      if (pausedRef.current || helpOpenRef.current) return;
+      if (code === 'KeyH') {
+        if (!e.repeat) setShowControls(true);
+        e.preventDefault();
+        return;
+      }
       const k = keysRef.current;
       let handled = true;
       if (code === 'ArrowUp' || code === 'KeyW') k.up = true;
@@ -235,14 +306,18 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
       window.removeEventListener('blur', blur);
       document.removeEventListener('visibilitychange', vis);
     };
-  }, [setPause]);
+  }, [setPause, closeControls]);
 
-  // Main loop: fixed-step simulation + 3D render.
+  // Main loop: fixed-step simulation, interpolated 3D render, radar and adaptive resolution.
   useEffect(() => {
     let raf = 0;
     let last = performance.now();
     let acc = 0;
     let lastHud = 0;
+    let frameNo = 0;
+    let perfTime = 0;
+    let perfFrames = 0;
+    let warmup = 1.6;
     const step = 1 / 60;
 
     const frame = (now: number) => {
@@ -250,21 +325,34 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
       const dtReal = Math.min(0.1, Math.max(0, (now - last) / 1000));
       last = now;
       const s = stateRef.current;
+      frameNo += 1;
+      // The match also waits while the controls sheet is open, so nobody concedes while reading.
+      const frozen = pausedRef.current || glErrorRef.current || helpOpenRef.current;
+      let alpha = 1;
 
-      // Without a 3D view the match waits (the overlay offers Exit and Simulate rest) instead of running unseen.
-      if (!pausedRef.current && !glErrorRef.current) {
+      if (!frozen) {
         acc += dtReal;
+        // Ease the input vector so keyboard taps and stick moves become fluid arcs instead of sudden jerks.
+        const k = keysRef.current;
+        const t = touchRef.current;
+        const rawX = clamp((k.right ? 1 : 0) - (k.left ? 1 : 0) + t.x, -1, 1);
+        const rawY = clamp((k.down ? 1 : 0) - (k.up ? 1 : 0) + t.y, -1, 1);
+        const sm = smoothRef.current;
+        const ease = 1 - Math.exp(-dtReal * (rawX === 0 && rawY === 0 ? 26 : 20));
+        sm.x += (rawX - sm.x) * ease;
+        sm.y += (rawY - sm.y) * ease;
+        if (rawX === 0 && Math.abs(sm.x) < 0.04) sm.x = 0;
+        if (rawY === 0 && Math.abs(sm.y) < 0.04) sm.y = 0;
+
         let steps = 0;
         while (acc >= step && steps < 5) {
           acc -= step;
           steps += 1;
-          const k = keysRef.current;
-          const t = touchRef.current;
           const e = edgesRef.current;
           const first = steps === 1;
           const input: ArcadeInput = {
-            dx: clamp((k.right ? 1 : 0) - (k.left ? 1 : 0) + t.x, -1, 1),
-            dy: clamp((k.down ? 1 : 0) - (k.up ? 1 : 0) + t.y, -1, 1),
+            dx: sm.x,
+            dy: sm.y,
             sprint: k.sprint || t.sprint,
             pass: first && e.pass,
             shootDown: k.shoot,
@@ -284,9 +372,42 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
           finishedRef.current = true;
           onFullTimeRef.current(buildArcadeReport(s));
         }
+        alpha = Math.min(1, Math.max(0, acc / step));
+
+        // Adaptive resolution: drop the pixel ratio in small steps if frames run slow, raise it again when there is headroom.
+        if (warmup > 0) {
+          warmup -= dtReal;
+        } else {
+          perfTime += dtReal;
+          perfFrames += 1;
+          if (perfTime >= 1.4) {
+            const avg = perfTime / perfFrames;
+            perfTime = 0;
+            perfFrames = 0;
+            const cur = qualityRef.current;
+            let next = cur;
+            if (avg > 0.024 && cur > 0.65) next = Math.max(0.65, cur - 0.17);
+            else if (avg < 0.014 && cur < 1) next = Math.min(1, cur + 0.17);
+            if (Math.abs(next - cur) > 0.01) {
+              qualityRef.current = next;
+              viewRef.current?.setDpr(Math.min(1.5, window.devicePixelRatio || 1) * next);
+            }
+          }
+        }
+      } else {
+        // Drop button presses that arrive while the game is frozen.
+        edgesRef.current.pass = false;
+        edgesRef.current.shootUp = false;
+        edgesRef.current.switchPlayer = false;
+        if (!glErrorRef.current) {
+          smoothRef.current.x = 0;
+          smoothRef.current.y = 0;
+        }
+        acc = Math.min(acc, step);
       }
 
-      viewRef.current?.render(s, dtReal, now);
+      viewRef.current?.render(s, dtReal, now, alpha, step);
+      if (frameNo % 2 === 0) drawRadar(radarRef.current, s, kitsRef.current);
 
       if (now - lastHud > 70) {
         lastHud = now;
@@ -387,15 +508,21 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
             <Crest club={awayClub} size={30} />
           </div>
         </div>
-        <div className="play-ticker">
-          <span className="play-ctrl-chip">
-            <b>{hud.ctrlNumber}</b> {hud.ctrlName}
-          </span>
-          <span className="play-event">{hud.lastEvent}</span>
-          <span className="play-stamina" aria-label="Stamina">
-            <i style={{ width: `${Math.round(hud.stamina * 100)}%` }} />
-          </span>
-        </div>
+        {eventPill && (
+          <div className="play-event-pill" key={eventPill} role="status">
+            {eventPill}
+          </div>
+        )}
+        {touchMode && (
+          <div className="play-ctrl-mobile">
+            <span className="play-ctrl-chip">
+              <b>{hud.ctrlNumber}</b> {hud.ctrlName}
+            </span>
+            <span className="play-stamina" aria-label="Stamina">
+              <i style={{ width: `${Math.round(hud.stamina * 100)}%` }} />
+            </span>
+          </div>
+        )}
       </div>
 
       <div className="play-canvas-wrap" ref={wrapRef}>
@@ -421,10 +548,11 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
 
         {hud.chargeActive && (
           <div className="charge-meter" aria-hidden="true">
-            <span>POWER</span>
+            <span>Power</span>
             <i>
               <b style={{ width: `${Math.round(hud.charge * 100)}%` }} />
             </i>
+            <span className="charge-aim">Aim ↑ ↓</span>
           </div>
         )}
 
@@ -475,12 +603,33 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
       </div>
 
       {!touchMode && (
+        <div className="match-cluster" aria-hidden="true">
+          <div className="radar-wrap">
+            <canvas ref={radarRef} width={344} height={184} className="match-radar" />
+          </div>
+          <div className="ctrl-card">
+            <span className="ctrl-num">{hud.ctrlNumber}</span>
+            <span className="ctrl-info">
+              <strong>{hud.ctrlName}</strong>
+              <small>{ROLE_LABEL[hud.ctrlRole] ?? hud.ctrlRole}</small>
+            </span>
+            <span className="ctrl-stamina">
+              <i style={{ width: `${Math.round(hud.stamina * 100)}%` }} />
+            </span>
+          </div>
+        </div>
+      )}
+
+      {!touchMode && (
         <div className="play-keybar">
-          {KEY_CHIPS.map((chip) => (
+          {QUICK_CHIPS.map((chip) => (
             <span className="key-chip" key={chip.label}>
               <kbd>{chip.keys}</kbd> {chip.label}
             </span>
           ))}
+          <button type="button" className="keybar-more" onClick={() => setShowControls(true)}>
+            <Keyboard size={13} /> All controls
+          </button>
         </div>
       )}
 
@@ -559,9 +708,50 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
         </div>
       )}
 
-      <button className="play-pause-btn" onClick={() => setPause(true)} aria-label="Pause match">
-        <Pause size={18} />
-      </button>
+      <div className="play-actions">
+        <button
+          type="button"
+          className="play-icon-btn"
+          onClick={() => setShowControls(true)}
+          aria-label="Match controls"
+          title="Match controls (H)"
+        >
+          <Keyboard size={18} />
+        </button>
+        <button
+          type="button"
+          className="play-icon-btn"
+          onClick={() => setPause(true)}
+          aria-label="Pause match"
+          title="Pause (Esc)"
+        >
+          <Pause size={18} />
+        </button>
+      </div>
+
+      {showControls && !glError && (
+        <div className="match-overlay controls-overlay" role="dialog" aria-label="Match controls">
+          <div className="overlay-card">
+            <span className="overlay-kicker">In-match view</span>
+            <h2 className="overlay-title">How to play</h2>
+            <div className="ctrl-grid">
+              {KEY_CHIPS.map((chip) => (
+                <span className="key-chip" key={chip.label}>
+                  <kbd>{chip.keys}</kbd> {chip.label}
+                </span>
+              ))}
+            </div>
+            <p className="overlay-text ctrl-note">
+              {touchMode
+                ? 'Left stick moves. Sprint runs. Pass passes and tackles. Hold Shoot to fill the power bar, push the stick up or down to aim, then release.'
+                : 'Hold K to fill the power bar. While it fills, the player stops and Up or Down aims the shot. Release K to shoot.'}
+            </p>
+            <button type="button" className="btn btn-primary btn-lg" onClick={closeControls} autoFocus>
+              <Play size={18} /> {s.status === 'kickoff' ? 'Kick off' : 'Back to match'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {paused && (
         <div className="match-overlay pause-overlay">
@@ -578,9 +768,6 @@ export function PlayableMatch({ initialState, homeClub, awayClub, homeName, away
               </button>
               <button className="btn btn-secondary" onClick={handleSimulateRest}>
                 <SkipForward size={17} /> Simulate rest of match
-              </button>
-              <button className="btn btn-secondary" onClick={() => setPause(false)}>
-                <RotateCcw size={16} /> Back to match
               </button>
               <button className="btn btn-ghost" onClick={() => onExitRef.current()}>
                 <ArrowLeft size={16} /> Quit without result
