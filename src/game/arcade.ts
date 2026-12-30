@@ -24,6 +24,10 @@ export const GOAL_HALF = 3.66;
 export const CENTER_Y = PITCH_W / 2;
 
 const FRICTION = 10;
+// Pass weight: the ball reaches the receiver with 4.2-7.2 m/s of pace, and a full-power driven pass leaves at up to 34 m/s.
+const PASS_ARRIVE_NEAR = 4.2;
+const PASS_ARRIVE_FAR = 7.2;
+const PASS_MAX_SPEED = 34;
 const CAPTURE_RADIUS = 1.65;
 const RECEIVE_RADIUS = 2.6;
 const MAX_CAPTURE_SPEED = 20;
@@ -552,17 +556,79 @@ function kickBall(s: ArcadeState, p: ArcadePlayer, dirX: number, dirY: number, s
 
 function doPass(s: ArcadeState, passer: ArcadePlayer, target: ArcadePlayer): void {
   const b = s.ball;
-  const lead = 0.3;
-  let aimX = target.x + target.vx * lead - b.x;
-  let aimY = target.y + target.vy * lead - b.y;
-  const d = Math.hypot(aimX, aimY) || 1;
-  aimX /= d;
-  aimY /= d;
-  const speed = clamp(Math.sqrt(2 * FRICTION * Math.max(d, 4) * 1.06), 10.5, 29);
-  b.x = passer.x + aimX * 1.1;
-  b.y = passer.y + aimY * 1.1;
-  b.vx = aimX * speed;
-  b.vy = aimY * speed;
+  // Weighted pass: aim at the spot where the receiver will be when the ball arrives, then roll the
+  // ball so it reaches them with a pace that suits the distance: soft for short passes, driven for long ones.
+  const userPass = passer.team === s.userTeam && !s.autoControlled;
+  const rv = Math.hypot(target.vx, target.vy);
+  // You drive the receiver yourself as soon as the ball is played, and a held direction reaches close to full pace
+  // within a step, so a team-mate already running forward is led at close to full pace rather than at his current
+  // speed. Every other pass leads the receiver at the speed he is running now.
+  const strideLead = userPass && rv > 1.2 && (target.vx / rv) * attackDir(target.team, s.half) > 0.35;
+  const leadSpeed = strideLead ? Math.max(rv, target.maxSpeed * 1.1 * (0.86 + 0.14 * target.stamina)) : rv;
+  let leadX = target.x;
+  let leadY = target.y;
+  let d = 1;
+  let arrive = PASS_ARRIVE_NEAR;
+  let speed = 10;
+  // Work out the lead point and the pass weight together: the ball must arrive where the receiver will be
+  // at the moment it gets there, so the flight time and the lead distance are solved as a fixed point.
+  const passAt = (t: number) => {
+    if (rv > 1.2) {
+      leadX = clamp(target.x + (target.vx / rv) * leadSpeed * t, 1.5, PITCH_L - 1.5);
+      leadY = clamp(target.y + (target.vy / rv) * leadSpeed * t, 1.5, PITCH_W - 1.5);
+    } else {
+      leadX = target.x;
+      leadY = target.y;
+    }
+    d = Math.hypot(leadX - b.x, leadY - b.y) || 1;
+    // Short passes are rolled into the feet; long passes are driven so they still arrive with pace.
+    arrive = PASS_ARRIVE_NEAR + Math.min(1, d / 28) * (PASS_ARRIVE_FAR - PASS_ARRIVE_NEAR);
+    speed = clamp(Math.sqrt(arrive * arrive + 2 * FRICTION * Math.max(d, 3)), 8, PASS_MAX_SPEED);
+  };
+  let flight = 0.3;
+  let solved = false;
+  for (let i = 0; i < 6; i += 1) {
+    passAt(flight);
+    // Flight time of a ball that starts at `speed` and slows by FRICTION each second: d = v t - F t^2 / 2.
+    const disc = speed * speed - 2 * FRICTION * d;
+    solved = disc > 0;
+    if (!solved) {
+      // The receiver is out of reach at this lead; try a shorter one.
+      flight *= 0.55;
+      continue;
+    }
+    flight = (speed - Math.sqrt(disc)) / FRICTION;
+  }
+  if (!solved) {
+    // A runner at full pace can be out of reach of a full-power pass: drive the ball as far up his path as full
+    // power allows, so he can check back a few metres and collect it instead of leaving the pass at his old spot.
+    const range = (PASS_MAX_SPEED * PASS_MAX_SPEED - PASS_ARRIVE_NEAR * PASS_ARRIVE_NEAR) / (2 * FRICTION);
+    if (rv > 1.2) {
+      const reach = Math.max(1.5, range - Math.hypot(target.x - b.x, target.y - b.y) - 1);
+      passAt(reach / leadSpeed);
+    } else {
+      passAt(0.15);
+    }
+  }
+  let aimX = leadX - b.x;
+  let aimY = leadY - b.y;
+  const al = Math.hypot(aimX, aimY) || 1;
+  aimX /= al;
+  aimY /= al;
+  // The passing attribute sets the quality of the weight and the line: weaker passers misplace long balls.
+  const err = clamp(1 - passer.passing / 100, 0, 0.6);
+  const wobble = userPass ? 0.65 : 1;
+  const angleErr = (rnd(s) - 0.5) * (0.024 + err * 0.05) * wobble;
+  const weightErr = 1 + (rnd(s) - 0.5) * (0.05 + err * 0.1) * wobble;
+  const ca = Math.cos(angleErr);
+  const sa = Math.sin(angleErr);
+  const dirX = aimX * ca - aimY * sa;
+  const dirY = aimX * sa + aimY * ca;
+  const v0 = clamp(speed * weightErr, 8, PASS_MAX_SPEED);
+  b.x = passer.x + dirX * 1.1;
+  b.y = passer.y + dirY * 1.1;
+  b.vx = dirX * v0;
+  b.vy = dirY * v0;
   b.ownerId = null;
   b.intendedFor = target.id;
   b.passFromId = passer.id;
@@ -575,12 +641,12 @@ function doPass(s: ArcadeState, passer: ArcadePlayer, target: ArcadePlayer): voi
   b.lastTouchTeam = passer.team;
   passer.kickCooldown = 0.34;
   passer.assistFrom = null;
-  passer.dirX = aimX;
-  passer.dirY = aimY;
+  passer.dirX = dirX;
+  passer.dirY = dirY;
   target.kickCooldown = 0;
   target.thinking = 0.12;
   s.stats[passer.team].passes += 1;
-  if (passer.team === s.userTeam && !s.autoControlled && target.role !== 'GK') {
+  if (userPass && target.role !== 'GK') {
     s.controlledId = target.id;
   }
 }
@@ -593,6 +659,7 @@ function pickPassTarget(
   forward: boolean,
   maxDist: number,
   strict: boolean,
+  minAlign = -1,
 ): ArcadePlayer | null {
   const dirGoal = attackDir(passer.team, s.half);
   const al = Math.hypot(aimX, aimY) || 1;
@@ -608,7 +675,9 @@ function pickPassTarget(
     if (d < 2.5 || d > maxDist) continue;
     const ux = dx / d;
     const uy = dy / d;
-    let score = (ux * nx + uy * ny) * 1.3;
+    const align = ux * nx + uy * ny;
+    if (align < minAlign) continue;
+    let score = align * 1.3;
     score += ux * dirGoal * (forward ? 0.4 : 0.18);
     let open = 30;
     for (const o of s.players) {
@@ -650,8 +719,10 @@ function doShoot(s: ArcadeState, shooter: ArcadePlayer, power: number, aimed: bo
   // Simulated rest (auto control) treats the user's side as an AI side for difficulty balance.
   const isAiOpponent = shooter.team !== s.userTeam || s.autoControlled;
   const diff = DIFFICULTY_INFO[s.difficulty];
+  // Shot weight: a light tap is a placed shot (slower, more accurate); full power is faster and less accurate.
+  const p = clamp(power, 0.3, 1);
   const accuracy = aimed
-    ? 1.9 - shooter.shooting * 0.012
+    ? 1.35 + p * 0.8 - shooter.shooting * 0.012
     : (2.6 - shooter.shooting * 0.016) * (isAiOpponent ? 1.45 - diff.aiSkill * 0.45 : 1.1);
   const side = rnd(s) < 0.5 ? -1 : 1;
   let aimY = CENTER_Y + side * (1.7 + rnd(s) * 1.4);
@@ -664,8 +735,7 @@ function doShoot(s: ArcadeState, shooter: ArcadePlayer, power: number, aimed: bo
   const l = Math.hypot(vx, vy) || 1;
   vx /= l;
   vy /= l;
-  const p = clamp(power, 0.35, 1);
-  const speed = clamp(20.5 + p * 6.5 + shooter.shooting * 0.03, 21, MAX_SHOT_SPEED);
+  const speed = clamp(19 + p * 9.5 + shooter.shooting * 0.025, 19, MAX_SHOT_SPEED);
   b.x = shooter.x + vx * 1.1;
   b.y = shooter.y + vy * 1.1;
   b.vx = vx * speed;
@@ -998,7 +1068,7 @@ function aiCarrierStep(s: ArcadeState, p: ArcadePlayer, dt: number): void {
     // Shoot more readily the closer the carrier is to goal; long-range efforts stay rare.
     const shootProb = dGoal < 8 ? 0.58 : dGoal < 13 ? 0.36 : 0.18;
     if (dGoal < shootRange && angleOk && rnd(s) < shootProb * skill) {
-      doShoot(s, p, 0.55 + rnd(s) * 0.45, false);
+      doShoot(s, p, 0.45 + rnd(s) * 0.55, false);
       return;
     }
     const wide = Math.abs(b.y - CENTER_Y) > 19;
@@ -1375,7 +1445,7 @@ export function stepArcade(s: ArcadeState, dt: number, input: ArcadeInput, autoC
     if (input.shootUp) {
       if (s.chargeActive && owner && owner.id === ctrl.id) {
         s.userAimY = clamp(-input.dy, -1, 1);
-        doShoot(s, ctrl, 0.5 + s.charge * 0.5, true);
+        doShoot(s, ctrl, 0.35 + s.charge * 0.65, true);
       }
       s.chargeActive = false;
       s.charge = 0;
@@ -1384,11 +1454,21 @@ export function stepArcade(s: ArcadeState, dt: number, input: ArcadeInput, autoC
       owner = playerById(s, b.ownerId);
       if (owner && owner.id === ctrl.id) {
         const len = Math.hypot(input.dx, input.dy);
-        const ax = len > 0.15 ? input.dx / len : ctrl.dirX;
-        const ay = len > 0.15 ? input.dy / len : ctrl.dirY;
-        const target = pickPassTarget(s, ctrl, ax, ay, false, 46, false);
+        const held = len > 0.15;
+        const dirGoal = attackDir(ctrl.team, s.half);
+        const ax = held ? input.dx / len : ctrl.dirX;
+        const ay = held ? input.dy / len : ctrl.dirY;
+        // E plays the ball the way you hold (or face): to the best team-mate in that direction, never to a man
+        // well behind you. With no direction held it also tries the best man in front, then the safest ball
+        // backwards. If nobody is available it knocks the ball into space that way, so E also works as a clearance.
+        const target =
+          pickPassTarget(s, ctrl, ax, ay, false, 46, false, -0.2) ??
+          (held
+            ? null
+            : pickPassTarget(s, ctrl, dirGoal, 0, true, 46, false) ??
+              pickPassTarget(s, ctrl, -dirGoal, 0, false, 30, false, -0.2));
         if (target) doPass(s, ctrl, target);
-        else kickBall(s, ctrl, ax, ay, 15);
+        else kickBall(s, ctrl, ax, ay, 16);
       } else {
         tackleAttempt(s, ctrl);
       }
@@ -1530,6 +1610,12 @@ export function stepArcade(s: ArcadeState, dt: number, input: ArcadeInput, autoC
       const fromTeam = b.passTeam;
       p.assistFrom = fromId && fromTeam === p.team && fromId !== p.id ? fromId : null;
       if (intended && fromId && fromTeam === p.team) s.stats[p.team].passesCompleted += 1;
+      // First touch: a firmly struck pass takes a moment to bring under control, so weight matters.
+      if (intended && p.role !== 'GK' && speed > 8) {
+        const heavy = clamp((speed - 8) / 18, 0, 1);
+        p.vx *= 1 - 0.36 * heavy;
+        p.vy *= 1 - 0.36 * heavy;
+      }
       b.ownerId = p.id;
       b.vx = 0;
       b.vy = 0;
