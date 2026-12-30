@@ -108,19 +108,19 @@ export function RadarChart({
         <polygon
           key={ring}
           points={keys.map((_, i) => point(i, ring).map((n) => n.toFixed(1)).join(',')).join(' ')}
-          fill={ring === 1 ? 'rgba(37,99,235,0.03)' : 'none'}
-          stroke="rgba(37,99,235,0.16)"
+          fill={ring === 1 ? 'rgba(246,199,63,0.04)' : 'none'}
+          stroke="rgba(236,242,232,0.16)"
           strokeWidth="1"
         />
       ))}
       {keys.map((key, i) => {
         const [x, y] = point(i, 1);
-        return <line key={key} x1={cx} y1={cy} x2={x} y2={y} stroke="rgba(37,99,235,0.12)" strokeWidth="1" />;
+        return <line key={key} x1={cx} y1={cy} x2={x} y2={y} stroke="rgba(236,242,232,0.12)" strokeWidth="1" />;
       })}
-      <polygon points={polygon} fill="rgba(20,184,166,0.3)" stroke="#1d4ed8" strokeWidth="2" strokeLinejoin="round" />
+      <polygon points={polygon} fill="rgba(246,199,63,0.22)" stroke="#f6c73f" strokeWidth="2" strokeLinejoin="round" />
       {keys.map((key, i) => {
         const [x, y] = dataPoints[i];
-        return <circle key={key} cx={x} cy={y} r={key === highlight ? 3.4 : 2.4} fill={key === highlight ? '#f97316' : '#1d4ed8'} />;
+        return <circle key={key} cx={x} cy={y} r={key === highlight ? 3.4 : 2.4} fill={key === highlight ? '#ff7a4d' : '#f6c73f'} />;
       })}
       {keys.map((key, i) => {
         const angle = (Math.PI * 2 * i) / keys.length - Math.PI / 2;
@@ -134,7 +134,7 @@ export function RadarChart({
             textAnchor="middle"
             fontSize="9.5"
             fontWeight="700"
-            fill={key === highlight ? '#0b1b33' : '#4f6285'}
+            fill={key === highlight ? '#ffd75a' : '#9fb0a4'}
           >
             {ATTR_LABELS[key].slice(0, 3).toUpperCase()}
           </text>
