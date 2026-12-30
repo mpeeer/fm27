@@ -14,7 +14,7 @@ interface TitlePageProps {
 
 const HIGHLIGHTS = [
   { icon: CirclePlay, title: 'Play every match', text: '11-v-11 3D football in a floodlit stadium. Pass, sprint, tackle and shoot.' },
-  { icon: Gamepad2, title: 'Keyboard or touch', text: 'WASD or arrows to move, E to pass, hold Space to shoot. Touch stick on phones.' },
+  { icon: Gamepad2, title: 'Mouse, keyboard or touch', text: 'Move the mouse to run, left click to pass, hold right click to shoot. WASD and touch also work.' },
   { icon: UsersRound, title: 'Real squads', text: 'Premier League and Women’s Super League clubs with real 2026/27 players.' },
   { icon: Sparkles, title: 'Career mode', text: 'Play a full season, sign players, climb the table and start the next year.' },
 ];
