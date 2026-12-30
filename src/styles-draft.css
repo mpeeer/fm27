@@ -59,10 +59,7 @@
 
 .draft-eyebrow {
   font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
   color: var(--flood);
-  text-transform: uppercase;
 }
 
 .draft-topbar-actions {

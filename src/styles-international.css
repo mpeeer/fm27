@@ -98,7 +98,6 @@
 .panel.intl-callout > svg {
   flex-shrink: 0;
   margin-top: 3px;
-  color: var(--club-primary, var(--flood));
 }
 
 .intl-callout h2 {

@@ -34,39 +34,12 @@
 }
 
 @media (max-width: 980px) {
-  .title-hero { grid-template-columns: minmax(0, 1fr); align-items: start; gap: 26px; padding-top: 16px; }
+  .title-hero { grid-template-columns: minmax(0, 1fr); align-items: start; }
   .title-copy { max-width: 720px; }
   .setup-card { width: 100%; max-width: 660px; }
-  .stadium-art { height: 70%; bottom: 12%; opacity: 0.65; }
-  .title-brands { justify-content: flex-start; }
 }
 
 @media (max-width: 1040px) {
-  .app-shell { grid-template-columns: minmax(0, 1fr); }
-  .sidebar {
-    position: fixed;
-    top: 0;
-    left: 0;
-    bottom: 0;
-    z-index: 80;
-    width: 268px;
-    height: 100vh;
-    transform: translateX(-105%);
-    transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
-    box-shadow: 24px 0 60px -20px rgba(0, 0, 0, 0.55);
-  }
-  .sidebar.open { transform: translateX(0); }
-  .sidebar-close { display: inline-flex; }
-  .sidebar-overlay.show {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 70;
-    background: rgba(7, 27, 25, 0.55);
-    backdrop-filter: blur(2px);
-  }
-  .menu-btn { display: inline-flex; }
-  .topbar { padding: 0 20px; }
   .page { padding: 22px 20px 48px; }
   .hide-md { display: none !important; }
   .sort-control { margin-left: 0; }
@@ -116,20 +89,12 @@
 }
 
 @media (max-width: 700px) {
-  .title-nav { padding: 18px 20px 6px; }
-  .title-hero { padding: 14px 20px 28px; }
-  .title-footer { padding: 14px 20px 18px; }
-  .title-nav-right { gap: 12px; }
   .title-edition { display: none; }
-  .title-logo { font-size: clamp(62px, 14vw, 110px); }
   .continue-card { flex-wrap: wrap; }
   .continue-btn { width: 100%; }
   .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .topbar { flex-wrap: wrap; padding: 8px 14px; min-height: 58px; gap: 8px; }
   .topbar-round { display: none; }
   .page { padding: 18px 14px 44px; }
-  .panel { padding: 16px; border-radius: 16px; }
-  .page-head h1 { font-size: clamp(29px, 7.5vw, 38px); }
   .season-banner { padding: 16px; gap: 12px; }
   .season-banner-crest { width: 64px; height: 64px; border-radius: 16px; }
   .season-banner-crest .crest-svg { width: 48px; height: auto; }
@@ -163,20 +128,13 @@
 }
 
 @media (max-width: 560px) {
-  .title-nav { padding: 16px 16px 6px; }
-  .title-hero { padding: 12px 16px 24px; }
-  .title-footer { padding: 14px 16px 18px; }
-  .feature-grid { grid-template-columns: minmax(0, 1fr); gap: 11px; }
-  .setup-card { padding: 18px 15px 16px; border-radius: 20px; }
-  .setup-head h2 { font-size: 31px; }
-  .title-logo { font-size: clamp(54px, 17vw, 94px); }
+  .feature-grid { grid-template-columns: minmax(0, 1fr); }
   .club-select-card { padding: 6px 7px; gap: 6px; }
   .club-select-card .crest-svg { width: 26px; height: auto; }
   .club-select-text strong { font-size: 11.5px; }
   .club-select-text small { font-size: 9.5px; }
-  .topbar-date { font-size: 11.5px; }
   .topbar-date span { white-space: nowrap; }
-  .page-head { margin-bottom: 16px; gap: 12px; }
+  .page-head { gap: 12px; }
   .page-head-actions { width: 100%; }
   .page-head-actions .btn { flex: 1; }
   .home-hero { padding: 16px 15px; min-height: 0; gap: 13px; }
@@ -265,7 +223,6 @@
   .player-hero { padding: 12px 14px 10px; }
   .drawer-scroll { padding: 0 14px 22px; }
   .player-hero-text h2 { font-size: 26px; }
-  .inbox-body { padding-left: 14px; }
   .toast-stack { right: 12px; bottom: 12px; }
 }
 
@@ -282,9 +239,7 @@
   .league-switch button { flex: 1; }
   .fixture-row { grid-template-columns: 36px minmax(0, 1fr) 40px 68px; gap: 5px; }
   .fixture-date { font-size: 10px; }
-  .topbar-date svg { display: none; }
   .topbar-cta { padding: 0 8px; font-size: 11.5px; }
-  .tab-link { display: none; }
   .mini-table-row { grid-template-columns: 20px minmax(0, 1fr) 22px 28px 30px; }
   .squad-table { min-width: 390px; }
   .squad-table .player-cell { min-width: 140px; }
