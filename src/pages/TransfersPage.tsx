@@ -28,6 +28,15 @@ const GROUPS: { id: GroupFilter; label: string }[] = [
   { id: 'FWD', label: 'ATT' },
 ];
 
+const ATTRS: { key: 'pace' | 'shooting' | 'passing' | 'dribbling' | 'defending' | 'physical'; label: string }[] = [
+  { key: 'pace', label: 'PAC' },
+  { key: 'shooting', label: 'SHO' },
+  { key: 'passing', label: 'PAS' },
+  { key: 'dribbling', label: 'DRI' },
+  { key: 'defending', label: 'DEF' },
+  { key: 'physical', label: 'PHY' },
+];
+
 const PAGE_SIZE = 40;
 
 function ovrTier(ovr: number): string {
@@ -39,6 +48,7 @@ function ovrTier(ovr: number): string {
 
 export function TransfersPage({ career, onBeginNegotiation, onSubmitOffer }: TransfersPageProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [pickId, setPickId] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('market');
   const [group, setGroup] = useState<GroupFilter>('ALL');
   const [sort, setSort] = useState<SortMode>('rating');
@@ -93,56 +103,65 @@ export function TransfersPage({ career, onBeginNegotiation, onSubmitOffer }: Tra
   const switchTab = (next: Tab) => {
     setTab(next);
     setLimit(PAGE_SIZE);
+    setPickId(null);
   };
 
   const shown = visible.slice(0, limit);
-  const marketCount = Object.values(career.players).filter(
-    (p) => p.leagueId === career.leagueId && p.teamId !== null && p.teamId !== career.userTeamId,
-  ).length;
+  const marketCount = market.length;
+  const picked = (pickId ? visible.find((p) => p.id === pickId) : undefined) ?? visible[0] ?? null;
+  const pickedClub = picked?.teamId ? CLUB_MAP[picked.teamId.split('__')[0]] : null;
+  const pickedFee = picked ? (tab === 'market' ? getAskingPrice(picked) : 0) : 0;
+  const pickedTalk = picked ? career.negotiations[picked.id] : undefined;
+  const pickedInterest = picked
+    ? !picked.teamId
+      ? 'HIGH'
+      : pickedFee <= career.finances.transferBudget
+        ? 'VERY HIGH'
+        : 'MEDIUM'
+    : 'LOW';
 
   return (
-    <div className="page transfers-page">
-      <header className="page-head">
-        <div className="page-title">
-          <span className="section-kicker">Transfers</span>
-          <h1>
-            <ArrowLeftRight size={34} /> Transfer market
-          </h1>
-          <p>Sign players from your league or pick up free agents. Fees come out of your budget, wages out of your weekly room.</p>
-        </div>
-        <div className="head-chips">
-          <span className="chip chip-volt">
-            <Wallet size={14} /> Transfer budget <b>{moneyShort(career.finances.transferBudget)}</b>
+    <div className="page transfers-page fc-transfers">
+      <header className="fc-tr-top">
+        <span className="fc-tr-logo" aria-hidden="true">
+          FC<b>27</b>
+        </span>
+        <nav className="fc-tr-tabs" aria-label="Transfer sections">
+          <span>Transfers</span>
+          <strong>Lists</strong>
+          <button
+            className={`fc-tr-tab${tab === 'market' ? ' active' : ''}`}
+            onClick={() => switchTab('market')}
+            aria-pressed={tab === 'market'}
+          >
+            Transfer List <em>{marketCount}</em>
+          </button>
+          <button
+            className={`fc-tr-tab${tab === 'freeAgent' ? ' active' : ''}`}
+            onClick={() => switchTab('freeAgent')}
+            aria-pressed={tab === 'freeAgent'}
+          >
+            Free Agents <em>{freeAgents.length}</em>
+          </button>
+          <span>Blocked</span>
+        </nav>
+        <div className="fc-tr-budget">
+          <span>
+            <Wallet size={14} /> <b>{moneyShort(career.finances.transferBudget)}</b>
           </span>
-          <span className="chip">
-            <Banknote size={14} /> Wage room <b>{moneyShort(wageRoom(career))}</b>/wk
+          <span>
+            <Banknote size={14} /> <b>{moneyShort(wageRoom(career))}</b>/wk
           </span>
-          <span className="chip">
-            <Users size={14} /> Squad <b>{squad.length}</b>/{MAX_SQUAD}
+          <span>
+            <Users size={14} /> <b>{squad.length}</b>/{MAX_SQUAD}
           </span>
         </div>
       </header>
 
-      <div className="tab-row" role="tablist" aria-label="Transfer lists">
-        <button
-          role="tab"
-          aria-selected={tab === 'market'}
-          className={`tab-btn${tab === 'market' ? ' active' : ''}`}
-          onClick={() => switchTab('market')}
-        >
-          <ArrowLeftRight size={16} /> Transfer market <span>{marketCount}</span>
-        </button>
-        <button
-          role="tab"
-          aria-selected={tab === 'freeAgent'}
-          className={`tab-btn${tab === 'freeAgent' ? ' active' : ''}`}
-          onClick={() => switchTab('freeAgent')}
-        >
-          <Handshake size={16} /> Free agents <span>{freeAgents.length}</span>
-        </button>
-      </div>
-
-      <div className="toolbar">
+      <div className="fc-tr-tools">
+        <span className="fc-tr-tools-title">
+          <ArrowLeftRight size={16} /> {tab === 'market' ? 'Transfer market' : 'Free agents'}
+        </span>
         <div className="seg-row" role="group" aria-label="Position filter">
           {GROUPS.map((g) => (
             <button
@@ -158,7 +177,7 @@ export function TransfersPage({ career, onBeginNegotiation, onSubmitOffer }: Tra
             </button>
           ))}
         </div>
-        <label className="search-box">
+        <label className="fc-tr-search">
           <Search size={15} />
           <input
             type="search"
@@ -171,93 +190,155 @@ export function TransfersPage({ career, onBeginNegotiation, onSubmitOffer }: Tra
             aria-label="Search players"
           />
         </label>
-        <label className="sort-box">
+        <label className="fc-tr-sort">
           <span>Sort</span>
-          <select
-            value={sort}
-            onChange={(e) => setSort(e.target.value as SortMode)}
-            aria-label="Sort players"
-          >
-            <option value="rating">Rating</option>
-            {tab === 'market' && <option value="price">Fee</option>}
+          <select value={sort} onChange={(e) => setSort(e.target.value as SortMode)} aria-label="Sort players">
+            <option value="rating">OVR</option>
+            {tab === 'market' && <option value="price">Value</option>}
             <option value="age">Age</option>
           </select>
         </label>
       </div>
 
-      {visible.length === 0 ? (
-        <p className="panel-empty">No players match this filter.</p>
-      ) : (
-        <div className="tf-list">
-          {shown.map((p) => {
-            const ovr = playerOverall(p);
-            const club = p.teamId ? CLUB_MAP[p.teamId.split('__')[0]] : null;
-            const fee = tab === 'market' ? getAskingPrice(p) : 0;
-            const demand = wageDemand(p);
-            const talk = career.negotiations[p.id];
-            return (
-              <article className="tf-row" key={p.id}>
-                <div className={`ovr-badge tier-${ovrTier(ovr)}`}>
-                  <b>{ovr}</b>
-                  <small>{p.position}</small>
-                </div>
-                <div className="tf-who">
-                  <span className="tf-face">
-                    <PlayerFace name={p.name} />
-                  </span>
-                  <div className="tf-name">
-                    <strong>{p.name}</strong>
-                    <small>
-                      {p.age} yrs · {p.nationality} · {p.teamId ? teamShortName(p.teamId) : 'Free agent'}
-                    </small>
-                    {talk && (
-                      <small className={`tf-talk-tag${talk.status === 'collapsed' ? ' is-collapsed' : ''}`}>
-                        {talk.status === 'collapsed' ? 'Talks broken down' : `Talks open · tension ${talk.tension}/100`}
-                      </small>
-                    )}
-                  </div>
-                </div>
-                <div className="tf-club">
-                  {club ? (
+      <div className="fc-tr-layout">
+        <section className="fc-tr-list" aria-label="Player list">
+          <div className="fc-tr-list-head" aria-hidden="true">
+            <span>Pos</span>
+            <span>Team</span>
+            <span>Name</span>
+            <span>OVR</span>
+            <span>Age</span>
+            <span>Value</span>
+            <span>Status</span>
+          </div>
+
+          {visible.length === 0 ? (
+            <p className="panel-empty">No players match this filter.</p>
+          ) : (
+            <div className="fc-tr-rows">
+              {shown.map((p) => {
+                const ovr = playerOverall(p);
+                const club = p.teamId ? CLUB_MAP[p.teamId.split('__')[0]] : null;
+                const fee = tab === 'market' ? getAskingPrice(p) : 0;
+                const talk = career.negotiations[p.id];
+                const isPicked = picked?.id === p.id;
+                return (
+                  <button
+                    type="button"
+                    className={`fc-tr-row${isPicked ? ' is-picked' : ''}`}
+                    key={p.id}
+                    onClick={() => setPickId(p.id)}
+                    aria-pressed={isPicked}
+                  >
+                    <span className="fc-tr-pos">{p.position}</span>
+                    <span className="fc-tr-crest">{club ? <Crest club={club} size={26} /> : <i className="fc-tr-fa">FA</i>}</span>
+                    <span className="fc-tr-face">
+                      <PlayerFace name={p.name} />
+                    </span>
+                    <span className="fc-tr-name">{p.name}</span>
+                    <span className="fc-tr-ovr">{ovr}</span>
+                    <span className="fc-tr-age">{p.age}</span>
+                    <span className="fc-tr-val">{tab === 'market' ? moneyShort(fee) : 'Free'}</span>
+                    <span className={`fc-tr-status${talk ? (talk.status === 'collapsed' ? ' is-broken' : ' is-open') : ''}`}>
+                      {talk ? (talk.status === 'collapsed' ? 'Off' : 'Talks') : isPicked ? '!' : '•'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {visible.length > shown.length && (
+            <div className="load-more">
+              <button className="btn btn-secondary" onClick={() => setLimit((n) => n + PAGE_SIZE)}>
+                Show more players ({visible.length - shown.length} left)
+              </button>
+            </div>
+          )}
+        </section>
+
+        {picked && (
+          <aside className="fc-tr-showcase" aria-label={`Selected player: ${picked.name}`}>
+            <div className="fc-tr-stage">
+              <div className="fc-tr-art">
+                <PlayerFace name={picked.name} />
+              </div>
+              <div className="fc-tr-art-fade" aria-hidden="true" />
+              <div className="fc-tr-interest">
+                <span>Player Interest</span>
+                <strong className={`is-${pickedInterest === 'VERY HIGH' ? 'high' : pickedInterest === 'HIGH' ? 'mid' : 'low'}`}>
+                  {pickedInterest}
+                </strong>
+              </div>
+            </div>
+
+            <div className="fc-tr-id">
+              <span className={`fc-tr-id-ovr tier-${ovrTier(playerOverall(picked))}`}>
+                <b>{playerOverall(picked)}</b>
+              </span>
+              <div className="fc-tr-id-text">
+                <span className="fc-tr-id-pos">
+                  {picked.position} · {picked.nationality}
+                </span>
+                <h2>{picked.name}</h2>
+                <p>
+                  {pickedClub ? (
                     <>
-                      <Crest club={club} size={24} />
-                      <span>{club.shortName}</span>
+                      <Crest club={pickedClub} size={16} /> {pickedClub.shortName}
                     </>
                   ) : (
-                    <span className="tf-free">FA</span>
-                  )}
-                </div>
-                <div className="tf-attrs">
-                  <span>PAC <b>{p.attrs.pace}</b></span>
-                  <span>SHO <b>{p.attrs.shooting}</b></span>
-                  <span>PAS <b>{p.attrs.passing}</b></span>
-                  <span>DRI <b>{p.attrs.dribbling}</b></span>
-                  <span>DEF <b>{p.attrs.defending}</b></span>
-                  <span>PHY <b>{p.attrs.physical}</b></span>
-                </div>
-                <div className="tf-money">
-                  <strong>{tab === 'market' ? moneyShort(fee) : 'Free'}</strong>
-                  <small>{moneyShort(demand)}/wk</small>
-                </div>
-                <button
-                  className={`btn btn-primary btn-sm tf-sign${talk ? ' is-open' : ''}`}
-                  onClick={() => openTalks(p)}
-                >
-                  {talk ? (talk.status === 'collapsed' ? 'Reopen talks' : 'Resume talks') : 'Negotiate'}
-                </button>
-              </article>
-            );
-          })}
-        </div>
-      )}
+                    'Free agent'
+                  )}{' '}
+                  · {picked.age} yrs · {picked.contractYears}y contract
+                </p>
+              </div>
+            </div>
 
-      {visible.length > shown.length && (
-        <div className="load-more">
-          <button className="btn btn-secondary" onClick={() => setLimit((n) => n + PAGE_SIZE)}>
-            Show more players ({visible.length - shown.length} left)
-          </button>
-        </div>
-      )}
+            <div className="fc-tr-facts">
+              <div>
+                <span>Age</span>
+                <b>{picked.age}</b>
+              </div>
+              <div>
+                <span>Value</span>
+                <b>{tab === 'market' ? moneyShort(pickedFee) : 'Free'}</b>
+              </div>
+              <div>
+                <span>Weekly Wage</span>
+                <b>{moneyShort(wageDemand(picked))}</b>
+              </div>
+              <div>
+                <span>Contract</span>
+                <b>{picked.contractYears} yrs</b>
+              </div>
+            </div>
+
+            <div className="fc-tr-attrs">
+              {ATTRS.map((a) => (
+                <div key={a.key}>
+                  <span>{a.label}</span>
+                  <b>{picked.attrs[a.key]}</b>
+                </div>
+              ))}
+            </div>
+
+            <div className="fc-tr-actions">
+              {pickedTalk && (
+                <span className={`fc-tr-talk-note${pickedTalk.status === 'collapsed' ? ' is-broken' : ''}`}>
+                  {pickedTalk.status === 'collapsed' ? 'Talks broken down' : `Talks open · tension ${pickedTalk.tension}/100`}
+                </span>
+              )}
+              <button
+                className={`btn btn-primary fc-tr-sign${pickedTalk ? ' is-open' : ''}`}
+                onClick={() => openTalks(picked)}
+              >
+                <Handshake size={17} />
+                {pickedTalk ? (pickedTalk.status === 'collapsed' ? 'Reopen talks' : 'Resume talks') : 'Negotiate'}
+              </button>
+            </div>
+          </aside>
+        )}
+      </div>
 
       {selected && selectedNeg && (
         <NegotiationModal

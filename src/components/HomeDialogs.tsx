@@ -152,7 +152,7 @@ export function StartCareerDialog({ savedCareer, onClose, onStart }: StartCareer
 
   const footer = (
     <footer className="home-dialog-foot">
-      <span>Football 27 is an independent game, not affiliated with any league, club or player.</span>
+      <span>FC 27 is an independent game, not affiliated with any league, club or player.</span>
       <span>2027/28 season</span>
     </footer>
   );

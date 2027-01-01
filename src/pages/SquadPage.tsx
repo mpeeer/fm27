@@ -5,7 +5,6 @@ import {
   ExternalLink,
   Search,
   Shuffle,
-  SlidersHorizontal,
   TrendingUp,
   Users,
   Wallet,
@@ -145,6 +144,32 @@ function statusWord(quick: QuickMetric, tone: Tone): string {
   return tone === 'hi' ? 'Good form' : tone === 'mid' ? 'Steady' : 'Poor form';
 }
 
+
+const ROLE_BY_POS: Record<string, string> = {
+  GK: 'Sweeper Keeper',
+  CB: 'Ball Playing Defender',
+  LB: 'Fullback',
+  RB: 'Fullback',
+  LWB: 'Wing Back',
+  RWB: 'Wing Back',
+  DM: 'Deep Lying Playmaker',
+  CM: 'Box-to-Box Midfielder',
+  AM: 'Playmaker',
+  LW: 'Inside Forward',
+  RW: 'Inside Forward',
+  ST: 'Advanced Forward',
+};
+
+function roleForPosition(pos: string): string {
+  return ROLE_BY_POS[pos] ?? 'Balanced Role';
+}
+
+function focusForMentality(m: Mentality): { word: string; line: string } {
+  if (m === 'Attacking') return { word: 'ATTACK', line: 'Attack' };
+  if (m === 'Defensive') return { word: 'DEFEND', line: 'Defend' };
+  return { word: 'BALANCED', line: 'Balanced' };
+}
+
 export function SquadPage({ career, onSell, onFormation, onSwapSlots, onAssignSlot, onAutoPick, onUpdateTactics }: SquadPageProps) {
   const [view, setView] = useState<SquadView>('overview');
   const [quick, setQuick] = useState<QuickMetric>('stamina');
@@ -154,6 +179,7 @@ export function SquadPage({ career, onSell, onFormation, onSwapSlots, onAssignSl
   const [sort, setSort] = useState<SortMode>('rating');
   const [query, setQuery] = useState('');
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [tacSlot, setTacSlot] = useState<string | null>(null);
   const pitchPanelRef = useRef<HTMLElement | null>(null);
   const club = getClub(career);
   const squad = useMemo(() => userPlayers(career), [career]);
@@ -161,6 +187,39 @@ export function SquadPage({ career, onSell, onFormation, onSwapSlots, onAssignSl
   const avgAge = squad.length ? (squad.reduce((sum, p) => sum + p.age, 0) / squad.length).toFixed(1) : '0';
   const formation = FORMATION_MAP[career.tactics.formationId] ?? FORMATIONS[0];
   const avgMorale = squad.length ? Math.round(squad.reduce((sum, p) => sum + p.morale, 0) / squad.length) : 0;
+
+  const tacSelectedSlot = tacSlot
+    ? formation.slots.find((slot) => slot.id === tacSlot) ?? null
+    : formation.slots.find((slot) => slot.position === 'ST') ?? formation.slots[0] ?? null;
+  const tacSelectedPlayer = tacSelectedSlot ? career.players[career.tactics.lineup[tacSelectedSlot.id] ?? ''] ?? null : null;
+  const tacFocus = focusForMentality(career.tactics.mentality);
+  const radarVals: { label: string; value: number }[] = [
+    {
+      label: 'ATK',
+      value: Math.min(100, (career.tactics.mentality === 'Attacking' ? 84 : career.tactics.mentality === 'Balanced' ? 64 : 42) + (career.tactics.tempo - 50) * 0.35),
+    },
+    {
+      label: 'DEF',
+      value: Math.min(100, (career.tactics.mentality === 'Defensive' ? 84 : career.tactics.mentality === 'Balanced' ? 66 : 46) + (career.tactics.pressing - 50) * 0.2),
+    },
+    { label: 'WID', value: Math.max(25, Math.min(100, 20 + career.tactics.width * 0.72)) },
+    { label: 'END', value: Math.max(25, Math.min(100, 28 + career.tactics.tempo * 0.66)) },
+    {
+      label: 'LEN',
+      value: career.tactics.passing === 'Direct' ? 84 : career.tactics.passing === 'Mixed' ? 62 : 42,
+    },
+    {
+      label: 'BLD',
+      value: career.tactics.passing === 'Short' ? 84 : career.tactics.passing === 'Mixed' ? 64 : 44,
+    },
+  ];
+  const radarPoints = radarVals
+    .map((axis, i) => {
+      const angle = (-90 + i * 60) * (Math.PI / 180);
+      const radius = 12 + (axis.value / 100) * 46;
+      return `${(88 + Math.cos(angle) * radius).toFixed(1)},${(88 + Math.sin(angle) * radius).toFixed(1)}`;
+    })
+    .join(' ');
 
   const slotPlayers = formation.slots.map((slot) => ({
     slot,
@@ -466,125 +525,227 @@ export function SquadPage({ career, onSell, onFormation, onSwapSlots, onAssignSl
       )}
 
       {view === 'tactics' && (
-        <div className="team-tactics">
-          <section className="tactics-panel panel">
-            <header className="panel-head">
-              <h3>
-                <SlidersHorizontal size={16} /> Custom tactics
-              </h3>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={handleAutoPick}>
-                <Shuffle size={14} /> Auto pick XI
-              </button>
-            </header>
-
-            <div className="tactic-field">
-              <span className="tactic-label">Formation</span>
-              <div className="seg-row tactic-seg" role="group" aria-label="Formation">
-                {FORMATIONS.filter((f) => FORMATION_IDS.includes(f.id)).map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    className={`seg-btn${career.tactics.formationId === f.id ? ' active' : ''}`}
-                    aria-pressed={career.tactics.formationId === f.id}
-                    onClick={() => onFormation(f.id)}
-                  >
-                    {f.id}
-                  </button>
-                ))}
-              </div>
+        <div className="fc-tac">
+          <header className="fc-tac-top">
+            <div className="fc-tac-title">
+              <span className="fc-tac-logo" aria-hidden="true">
+                FC<b>27</b>
+              </span>
+              <h2>Edit Tactic</h2>
+              <span className="fc-tac-crumb">Team Tactics</span>
+              <span className="fc-tac-crumb is-active">Player Roles</span>
             </div>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={handleAutoPick}>
+              <Shuffle size={14} /> Auto pick XI
+            </button>
+          </header>
 
-            <div className="tactic-field">
-              <span className="tactic-label">Mentality</span>
-              <div className="seg-row tactic-seg" role="group" aria-label="Mentality">
-                {MENTALITIES.map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    className={`seg-btn${career.tactics.mentality === m ? ' active' : ''}`}
-                    aria-pressed={career.tactics.mentality === m}
-                    onClick={() => onUpdateTactics({ mentality: m })}
-                  >
-                    {m}
-                  </button>
-                ))}
+          <div className="fc-tac-grid">
+            <section className="fc-tac-board-wrap">
+              <div className="fc-tac-board-head">
+                <div>
+                  <span className="fc-tac-board-kicker">Tactical view</span>
+                  <h3>
+                    {career.tactics.mentality === 'Defensive'
+                      ? 'Without Ball'
+                      : career.tactics.mentality === 'Attacking'
+                        ? 'With Ball'
+                        : 'In Possession'}
+                  </h3>
+                </div>
+                <span className="fc-tac-formation">{formation.id}</span>
               </div>
-            </div>
 
-            <div className="tactic-field">
-              <span className="tactic-label">Passing</span>
-              <div className="seg-row tactic-seg" role="group" aria-label="Passing style">
-                {PASSING_STYLES.map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    className={`seg-btn${career.tactics.passing === p ? ' active' : ''}`}
-                    aria-pressed={career.tactics.passing === p}
-                    onClick={() => onUpdateTactics({ passing: p })}
-                  >
-                    {p}
-                  </button>
-                ))}
+              <div className="pitch-board fc-tac-pitch">
+                <div className="pitch-surface" aria-hidden="true" />
+                <svg className="pitch-lines" viewBox="0 0 680 980" preserveAspectRatio="none" aria-hidden="true">
+                  <rect x="16" y="16" width="648" height="948" />
+                  <line x1="16" y1="490" x2="664" y2="490" />
+                  <circle cx="340" cy="490" r="92" />
+                  <circle className="pitch-spot" cx="340" cy="490" r="4" />
+                  <rect x="190" y="16" width="300" height="150" />
+                  <rect x="268" y="16" width="144" height="62" />
+                  <rect x="190" y="814" width="300" height="150" />
+                  <rect x="268" y="902" width="144" height="62" />
+                  <path d="M 292 166 A 86 86 0 0 0 388 166" />
+                  <path d="M 292 814 A 86 86 0 0 1 388 814" />
+                </svg>
+                {formation.slots.map((slot) => {
+                  const player = career.players[career.tactics.lineup[slot.id] ?? ''];
+                  const isActive = tacSelectedSlot?.id === slot.id;
+                  return (
+                    <button
+                      key={slot.id}
+                      type="button"
+                      className={`fc-tac-card${isActive ? ' is-active' : ''}`}
+                      style={{ left: `${slot.x}%`, top: `${pitchTop(slot.y)}%` }}
+                      onClick={() => setTacSlot(slot.id)}
+                      aria-pressed={isActive}
+                      aria-label={`${slot.position}: ${player ? player.name : 'empty'}`}
+                    >
+                      <strong>{player ? surname(player.name) : '—'}</strong>
+                      <span>{roleForPosition(slot.position)}</span>
+                      <small>{tacFocus.line}</small>
+                      <em>{slot.position}</em>
+                    </button>
+                  );
+                })}
               </div>
-            </div>
 
-            {(
-              [
-                { key: 'pressing', label: 'Pressing', low: 'Drop off', high: 'Press high' },
-                { key: 'tempo', label: 'Tempo', low: 'Patient', high: 'Fast' },
-                { key: 'width', label: 'Width', low: 'Narrow', high: 'Wide' },
-              ] as const
-            ).map((row) => (
-              <label className="tactic-slider" key={row.key}>
-                <span>
-                  {row.label} <b>{career.tactics[row.key]}</b>
-                </span>
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  step={5}
-                  value={career.tactics[row.key]}
-                  onChange={(e) => onUpdateTactics({ [row.key]: Number(e.target.value) })}
-                  aria-label={row.label}
-                />
-                <small>
-                  <span>{row.low}</span>
-                  <span>{row.high}</span>
-                </small>
-              </label>
-            ))}
-          </section>
-
-          <aside className="tactics-preview panel" aria-label="Formation shape preview">
-            <header className="panel-head">
-              <h3>Shape preview</h3>
-              <span className="press-round">{formation.id}</span>
-            </header>
-            <div className="shape-board">
-              <div className="pitch-surface" aria-hidden="true" />
-              <svg className="pitch-lines" viewBox="0 0 680 980" preserveAspectRatio="none" aria-hidden="true">
-                <rect x="16" y="16" width="648" height="948" />
-                <line x1="16" y1="490" x2="664" y2="490" />
-                <circle cx="340" cy="490" r="92" />
-                <rect x="190" y="16" width="300" height="150" />
-                <rect x="190" y="814" width="300" height="150" />
-              </svg>
-              {formation.slots.map((slot) => {
-                const p = career.players[career.tactics.lineup[slot.id] ?? ''];
-                return (
-                  <div className="shape-dot" key={slot.id} style={{ left: `${slot.x}%`, top: `${pitchTop(slot.y)}%` }}>
-                    <span>{slot.position}</span>
-                    <b>{p ? surname(p.name) : '—'}</b>
+              <div className="fc-tac-controls">
+                <div className="tactic-field">
+                  <span className="tactic-label">Formation</span>
+                  <div className="seg-row tactic-seg" role="group" aria-label="Formation">
+                    {FORMATIONS.filter((f) => FORMATION_IDS.includes(f.id)).map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        className={`seg-btn${career.tactics.formationId === f.id ? ' active' : ''}`}
+                        aria-pressed={career.tactics.formationId === f.id}
+                        onClick={() => onFormation(f.id)}
+                      >
+                        {f.id}
+                      </button>
+                    ))}
                   </div>
-                );
-              })}
-            </div>
-            <p className="tactics-summary">
-              {career.tactics.mentality} · {career.tactics.passing} passing · Pressing {career.tactics.pressing} · Tempo{' '}
-              {career.tactics.tempo} · Width {career.tactics.width}
-            </p>
-          </aside>
+                </div>
+                <div className="tactic-field">
+                  <span className="tactic-label">Mentality</span>
+                  <div className="seg-row tactic-seg" role="group" aria-label="Mentality">
+                    {MENTALITIES.map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        className={`seg-btn${career.tactics.mentality === m ? ' active' : ''}`}
+                        aria-pressed={career.tactics.mentality === m}
+                        onClick={() => onUpdateTactics({ mentality: m })}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="tactic-field">
+                  <span className="tactic-label">Passing</span>
+                  <div className="seg-row tactic-seg" role="group" aria-label="Passing style">
+                    {PASSING_STYLES.map((ps) => (
+                      <button
+                        key={ps}
+                        type="button"
+                        className={`seg-btn${career.tactics.passing === ps ? ' active' : ''}`}
+                        aria-pressed={career.tactics.passing === ps}
+                        onClick={() => onUpdateTactics({ passing: ps })}
+                      >
+                        {ps}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {(
+                  [
+                    { key: 'pressing', label: 'Pressing', low: 'Drop off', high: 'Press high' },
+                    { key: 'tempo', label: 'Tempo', low: 'Patient', high: 'Fast' },
+                    { key: 'width', label: 'Width', low: 'Narrow', high: 'Wide' },
+                  ] as const
+                ).map((row) => (
+                  <label className="tactic-slider fc-tac-slider" key={row.key}>
+                    <span>
+                      {row.label} <b>{career.tactics[row.key]}</b>
+                    </span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={career.tactics[row.key]}
+                      onChange={(e) => onUpdateTactics({ [row.key]: Number(e.target.value) })}
+                      aria-label={row.label}
+                    />
+                    <small>
+                      <span>{row.low}</span>
+                      <span>{row.high}</span>
+                    </small>
+                  </label>
+                ))}
+              </div>
+            </section>
+
+            <aside className="fc-tac-detail">
+              {tacSelectedPlayer && tacSelectedSlot ? (
+                <>
+                  <div className="fc-tac-player">
+                    <span className="fc-tac-face">
+                      <PlayerFace name={tacSelectedPlayer.name} />
+                    </span>
+                    <div>
+                      <span className="fc-tac-posline">
+                        {[tacSelectedPlayer.position, ...tacSelectedPlayer.altPositions].slice(0, 5).join(' · ')}
+                      </span>
+                      <h3>
+                        {tacSelectedPlayer.nationality} {tacSelectedPlayer.name}
+                      </h3>
+                    </div>
+                    <span className="fc-tac-ovr">
+                      <b>{playerOverall(tacSelectedPlayer)}</b>
+                    </span>
+                  </div>
+
+                  <div className="fc-tac-block">
+                    <span className="fc-tac-block-kicker">Role</span>
+                    <h4>{roleForPosition(tacSelectedSlot.position)}</h4>
+                    <p>
+                      A {roleForPosition(tacSelectedSlot.position).toLowerCase()} who reads the game well, links play
+                      with team-mates and follows the team instructions in and out of possession.
+                    </p>
+                  </div>
+
+                  <div className="fc-tac-block">
+                    <span className="fc-tac-block-kicker">Focus</span>
+                    <h4>{tacFocus.word}</h4>
+                    <p>
+                      With a {tacFocus.line.toLowerCase()} focus, {surname(tacSelectedPlayer.name)} will concentrate on
+                      the team plan, holding the shape and taking the chances that come in this area of the pitch.
+                    </p>
+                  </div>
+
+                  <div className="fc-tac-analysis">
+                    <ul className="fc-tac-notes">
+                      <li className="is-good">{career.tactics.passing} passing game</li>
+                      <li className="is-good">{career.tactics.mentality} mentality shape</li>
+                      <li className={career.tactics.width < 45 ? 'is-warn' : 'is-good'}>
+                        {career.tactics.width < 45 ? 'Narrow width' : 'Wide options'}
+                      </li>
+                      <li className={career.tactics.pressing > 70 ? 'is-warn' : 'is-good'}>
+                        {career.tactics.pressing > 70 ? 'High pressing line' : 'Compact defensive shape'}
+                      </li>
+                    </ul>
+                    <div className="fc-tac-radar">
+                      <span className="fc-tac-radar-title">Team Tactical Analysis</span>
+                      <svg viewBox="0 0 176 176" role="img" aria-label="Team tactical analysis radar">
+                        <polygon points="88,30 138,59 138,117 88,146 38,117 38,59" className="fc-radar-grid" />
+                        <polygon points="88,48 121,67 121,109 88,128 55,109 55,67" className="fc-radar-grid" />
+                        <line x1="88" y1="88" x2="88" y2="30" className="fc-radar-spoke" />
+                        <line x1="88" y1="88" x2="138" y2="59" className="fc-radar-spoke" />
+                        <line x1="88" y1="88" x2="138" y2="117" className="fc-radar-spoke" />
+                        <line x1="88" y1="88" x2="88" y2="146" className="fc-radar-spoke" />
+                        <line x1="88" y1="88" x2="38" y2="117" className="fc-radar-spoke" />
+                        <line x1="88" y1="88" x2="38" y2="59" className="fc-radar-spoke" />
+                        <polygon points={radarPoints} className="fc-radar-shape" />
+                        <text x="88" y="20" textAnchor="middle">ATK</text>
+                        <text x="152" y="54" textAnchor="middle">DEF</text>
+                        <text x="152" y="126" textAnchor="middle">WID</text>
+                        <text x="88" y="164" textAnchor="middle">END</text>
+                        <text x="24" y="126" textAnchor="middle">LEN</text>
+                        <text x="24" y="54" textAnchor="middle">BLD</text>
+                      </svg>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <p className="panel-empty">Pick a player card on the pitch to see the role.</p>
+              )}
+            </aside>
+          </div>
         </div>
       )}
 

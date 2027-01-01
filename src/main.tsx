@@ -14,6 +14,7 @@ import '@fontsource/barlow/700.css';
 import '@fontsource/barlow/800.css';
 import './styles-fc27.css';
 import './styles-fc27-career.css';
+import './styles-fc27-ui.css';
 import App from './App';
 import { LiveDataProvider } from './components/LiveData';
 

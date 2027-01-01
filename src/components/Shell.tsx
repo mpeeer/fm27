@@ -27,13 +27,13 @@ export function Shell({ career, screen, onNavigate, onSaveExit, children }: Shel
       <span className="shell-bg-shade" aria-hidden="true" />
 
       <header className="shell-top">
-        <button className="shell-brand" onClick={() => onNavigate('hub')} aria-label="Football 27 career home">
+        <button className="shell-brand" onClick={() => onNavigate('hub')} aria-label="FC 27 career home">
           <span className="brand-tile" aria-hidden="true">
             <b>F</b>
             <i>27</i>
           </span>
           <span className="brand-text">
-            <strong>Football 27</strong>
+            <strong>FC 27</strong>
             <small>Career mode</small>
           </span>
         </button>

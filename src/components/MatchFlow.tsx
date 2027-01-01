@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, CirclePlay, FastForward, Play, Shield, Star, Trophy } from 'lucide-react';
-import { CLUB_MAP, FORMATION_IDS, FORMATION_MAP, FORMATIONS, LEAGUES, groupForPosition } from '../game/data';
+import { ArrowLeft, CirclePlay, FastForward, Play, Star, Trophy } from 'lucide-react';
+import { CLUB_MAP, FORMATION_IDS, LEAGUES } from '../game/data';
 import { getClub, roundDateIso, teamPlayers } from '../game/career';
 import { createLiveMatch, finishLiveMatch, profileForTeam, simulateToFullTime, userTeamRating } from '../game/match';
-import { playerOverall, teamShortName } from '../game/player';
+import { playerOverall, teamName, teamShortName } from '../game/player';
 import { formatDateLong } from '../game/format';
 import {
   createArcadeMatch,
@@ -12,14 +12,14 @@ import {
   HALF_LENGTHS,
   halfSecondsFor,
   type ArcadeState,
-  type Difficulty,
   type HalfLength,
 } from '../game/arcade';
-import type { Career, ClubBrand, Fixture, FormationId, MatchReport, Player, PositionCode } from '../game/types';
+import type { Career, ClubBrand, Fixture, FormationId, MatchReport } from '../game/types';
 import type { ArcadePrefs } from '../arcadePrefs';
 import { CAMERA_MODES, type CameraMode } from '../game/cameraModes';
 import { Crest } from './Crest';
 import { PlayableMatch } from './PlayableMatch';
+import { PlayerFace } from './PlayerFace';
 
 interface MatchFlowProps {
   career: Career;
@@ -61,29 +61,17 @@ export function MatchFlow({ career, fixture, prefs, onChangePrefs, onFormation, 
   const club = getClub(career);
   const date = roundDateIso(career, fixture.round);
   const venue = userIsHome ? club.stadium : clubOf(oppTeamId).stadium;
-  const oppClub = clubOf(oppTeamId);
 
-  const formation = FORMATION_MAP[career.tactics.formationId] ?? FORMATIONS[0];
-  const xi = useMemo(() => {
-    return formation.slots
-      .map((slot) => {
-        const id = career.tactics.lineup[slot.id];
-        const player = id ? career.players[id] : undefined;
-        if (!player) return null;
-        return { slot: slot.position as PositionCode, player };
-      })
-      .filter((row): row is { slot: PositionCode; player: Player } => row !== null);
-  }, [formation, career.tactics.lineup, career.players]);
-
-  const oppStars = useMemo(() => {
-    return teamPlayers(career, oppTeamId)
-      .slice()
-      .sort((a, b) => playerOverall(b) - playerOverall(a))
-      .slice(0, 4);
-  }, [career, oppTeamId]);
 
   const userRating = userTeamRating(career);
   const oppRating = profileForTeam(career, oppTeamId).overall;
+
+  const starOf = (teamId: string) =>
+    teamPlayers(career, teamId)
+      .slice()
+      .sort((a, b) => playerOverall(b) - playerOverall(a))[0] ?? null;
+  const homeStar = useMemo(() => starOf(fixture.homeTeamId), [career, fixture.homeTeamId]);
+  const awayStar = useMemo(() => starOf(fixture.awayTeamId), [career, fixture.awayTeamId]);
 
   const kickOff = () => {
     const state = createArcadeMatch(career, fixture, {
@@ -274,166 +262,160 @@ export function MatchFlow({ career, fixture, prefs, onChangePrefs, onFormation, 
 
   // ---------- Pre-match ----------
   const homeIsUser = userIsHome;
+  const homeOverall = homeIsUser ? userRating : oppRating;
+  const awayOverall = !homeIsUser ? userRating : oppRating;
+  const cycleFormation = () => {
+    const index = FORMATION_IDS.indexOf(career.tactics.formationId);
+    onFormation(FORMATION_IDS[(index + 1) % FORMATION_IDS.length]);
+  };
+  const cycleCamera = () => {
+    const index = CAMERA_MODES.findIndex((cam) => cam.id === prefs.camera);
+    applyPref({ camera: CAMERA_MODES[(index + 1) % CAMERA_MODES.length].id });
+  };
+  const cycleDifficulty = () => {
+    const index = DIFFICULTIES.indexOf(prefs.difficulty);
+    applyPref({ difficulty: DIFFICULTIES[(index + 1) % DIFFICULTIES.length] });
+  };
+  const cycleLength = () => {
+    const index = HALF_LENGTHS.findIndex((h) => h.id === prefs.halfLength);
+    applyPref({ halfLength: HALF_LENGTHS[(index + 1) % HALF_LENGTHS.length].id as HalfLength });
+  };
+  const cameraLabel = CAMERA_MODES.find((cam) => cam.id === prefs.camera)?.label ?? prefs.camera;
+  const lengthLabel = HALF_LENGTHS.find((h) => h.id === prefs.halfLength)?.label ?? prefs.halfLength;
+  const teamCard = (side: 'home' | 'away') => {
+    const isHome = side === 'home';
+    const club = isHome ? homeClub : awayClub;
+    const star = isHome ? homeStar : awayStar;
+    const isUser = isHome ? homeIsUser : !homeIsUser;
+    const teamId = isHome ? fixture.homeTeamId : fixture.awayTeamId;
+    return (
+      <section className={`fc-side fc-side-${side}${isUser ? ' is-user' : ''}`}>
+        <div className="fc-side-player">
+          {star ? (
+            <>
+              <span className="fc-side-photo">
+                <PlayerFace name={star.name} />
+              </span>
+              <span className="fc-side-star">
+                <b>#{star.number}</b> {star.name}
+              </span>
+            </>
+          ) : (
+            <span className="fc-side-photo is-empty">
+              <Crest club={club} size={96} />
+            </span>
+          )}
+        </div>
+        <div className="fc-side-club">
+          <Crest club={club} size={84} />
+          <div>
+            <span className="fc-side-tag">{isHome ? (isUser ? 'Player 1 · Home' : 'Home · CPU') : isUser ? 'Player 1 · Away' : 'Away · CPU'}</span>
+            <h2>{teamName(teamId)}</h2>
+            <small>{club.stadium}</small>
+          </div>
+        </div>
+      </section>
+    );
+  };
+
   return (
-    <div className="match-flow prematch-flow" ref={flowRef}>
-      <header className="mf-top">
-        <button className="btn btn-ghost btn-sm" onClick={onExit}>
+    <div className="match-flow prematch-flow fc-kickoff" ref={flowRef}>
+      <header className="fc-top">
+        <button className="fc-top-exit" onClick={onExit}>
           <ArrowLeft size={16} /> Exit
         </button>
-        <span className="mf-kicker">Matchday {fixture.round + 1} · {LEAGUES[career.leagueId].name}</span>
-        <span className="mf-date">{formatDateLong(date)} · {venue}</span>
+        <nav className="fc-top-tabs" aria-label="Match preview sections">
+          <span className="fc-top-logo" aria-hidden="true">
+            FC<b>27</b>
+          </span>
+          <strong>Kick Off</strong>
+          <span>Match Preview</span>
+          <span>Team Management</span>
+          <span>Game Settings</span>
+          <span>Detailed Stats</span>
+        </nav>
+        <span className="fc-top-meta">
+          Matchday {fixture.round + 1} · {LEAGUES[career.leagueId].name}
+        </span>
       </header>
 
-      <main className="prematch-body">
-        <section className="pm-hero">
-          <div className={`pm-side pm-home${homeIsUser ? ' is-user' : ''}`}>
-            <span className="pm-tag">{homeIsUser ? 'You · Home' : 'Home'}</span>
-            <Crest club={homeClub} size={96} />
-            <h2>{teamShortName(fixture.homeTeamId)}</h2>
-            <small>{homeClub.stadium}</small>
-            <span className="pm-ovr">OVR {homeIsUser ? userRating : oppRating}</span>
-          </div>
-          <div className="pm-vs">
-            <span className="pm-vs-word">VS</span>
-            <span className="pm-vs-chip">{prefs.difficulty}</span>
-          </div>
-          <div className={`pm-side pm-away${!homeIsUser ? ' is-user' : ''}`}>
-            <span className="pm-tag">{!homeIsUser ? 'You · Away' : 'Away'}</span>
-            <Crest club={awayClub} size={96} />
-            <h2>{teamShortName(fixture.awayTeamId)}</h2>
-            <small>{awayClub.stadium}</small>
-            <span className="pm-ovr">OVR {!homeIsUser ? userRating : oppRating}</span>
-          </div>
-        </section>
+      <span className="fc-rail fc-rail-home" aria-hidden="true">
+        HOME
+      </span>
+      <span className="fc-rail fc-rail-away" aria-hidden="true">
+        AWAY
+      </span>
 
-        <section className="pm-grid">
-          <div className="pm-panel pm-setup">
-            <h3>Match setup</h3>
-            <div className="pm-field">
-              <span className="pm-label">Your formation</span>
-              <div className="seg-row">
-                {FORMATION_IDS.map((id) => (
-                  <button
-                    key={id}
-                    className={`seg-btn${career.tactics.formationId === id ? ' active' : ''}`}
-                    onClick={() => onFormation(id)}
-                    aria-pressed={career.tactics.formationId === id}
-                  >
-                    {id}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="pm-field">
-              <span className="pm-label">Camera</span>
-              <div className="seg-row">
-                {CAMERA_MODES.map((cam) => (
-                  <button
-                    key={cam.id}
-                    className={`seg-btn${prefs.camera === cam.id ? ' active' : ''}`}
-                    onClick={() => applyPref({ camera: cam.id })}
-                    aria-pressed={prefs.camera === cam.id}
-                  >
-                    {cam.label}
-                  </button>
-                ))}
-              </div>
-              <p className="pm-hint">
-                {CAMERA_MODES.find((cam) => cam.id === prefs.camera)?.blurb} Press <b>C</b> in a match to change camera.
-              </p>
-            </div>
-            <div className="pm-field">
-              <span className="pm-label">Difficulty</span>
-              <div className="seg-row">
-                {DIFFICULTIES.map((d: Difficulty) => (
-                  <button
-                    key={d}
-                    className={`seg-btn${prefs.difficulty === d ? ' active' : ''}`}
-                    onClick={() => applyPref({ difficulty: d })}
-                    aria-pressed={prefs.difficulty === d}
-                  >
-                    {d}
-                  </button>
-                ))}
-              </div>
-              <p className="pm-hint">{DIFFICULTY_INFO[prefs.difficulty].blurb}</p>
-            </div>
-            <div className="pm-field">
-              <span className="pm-label">Match length</span>
-              <div className="seg-row">
-                {HALF_LENGTHS.map((h) => (
-                  <button
-                    key={h.id}
-                    className={`seg-btn${prefs.halfLength === h.id ? ' active' : ''}`}
-                    onClick={() => applyPref({ halfLength: h.id as HalfLength })}
-                    aria-pressed={prefs.halfLength === h.id}
-                  >
-                    {h.label}
-                  </button>
-                ))}
-              </div>
-              <p className="pm-hint">
-                {HALF_LENGTHS.find((h) => h.id === prefs.halfLength)?.blurb} for the full match, two halves.
-              </p>
-            </div>
-            <div className="pm-actions">
-              <button className="btn btn-primary btn-lg pm-kick" onClick={kickOff}>
-                <Play size={20} /> Kick off
+      <main className="fc-h2h">
+        <div className="fc-h2h-grid">
+          {teamCard('home')}
+
+          <div className="fc-centre">
+            <span className="fc-vs" aria-hidden="true">
+              VS
+            </span>
+            <div className="fc-stack">
+              <button className="fc-stack-btn fc-stack-start" onClick={kickOff}>
+                <Play size={17} /> Start Match
               </button>
-              <button className="btn btn-secondary" onClick={simulateMatch}>
-                <FastForward size={17} /> Simulate match
+              <button className="fc-stack-btn" onClick={cycleFormation}>
+                Select Formation · {career.tactics.formationId}
+              </button>
+              <button className="fc-stack-btn" onClick={cycleCamera}>
+                Select Camera · {cameraLabel}
+              </button>
+              <button className="fc-stack-btn" onClick={cycleDifficulty}>
+                Select Difficulty · {prefs.difficulty}
+              </button>
+              <button className="fc-stack-btn" onClick={cycleLength}>
+                Match Length · {lengthLabel}
+              </button>
+              <button className="fc-stack-btn fc-stack-sim" onClick={simulateMatch}>
+                <FastForward size={15} /> Simulate Match
               </button>
             </div>
-            <p className="pm-hint pm-controls-hint">
-              Move with the mouse to run toward the pointer, or use WASD / arrow keys. <b>Left click</b> passes and tackles;
-              hold <b>Right click</b> to fill the power bar, move the pointer to aim, then release to shoot. <b>Shift</b>{' '}
-              sprints and, with the ball, sends a team-mate on a forward run. <b>Middle click</b> switches player. On the keyboard, <b>E</b> passes or tackles, hold <b>Space</b> shoots (aim with
-              the arrow keys), <b>Tab</b> switches player, <b>C</b> changes camera, <b>H</b> shows the controls, and <b>Esc</b> pauses.
-            </p>
           </div>
 
-          <div className="pm-panel">
-            <h3>
-              <Shield size={16} /> Your XI <span>{formation.id}</span>
-            </h3>
-            <ol className="pm-xi">
-              {xi.map(({ slot, player }, index) => (
-                <li key={player.id}>
-                  <span className="pm-xi-num">{index + 1}</span>
-                  <span className={`pm-xi-pos pos-${groupForPosition(slot).toLowerCase()}`}>{slot}</span>
-                  <span className="pm-xi-name">
-                    <b>{player.number}</b> {player.name}
-                  </span>
-                  <span className="pm-xi-ovr">{playerOverall(player)}</span>
-                </li>
-              ))}
-            </ol>
-          </div>
+          {teamCard('away')}
+        </div>
 
-          <div className="pm-panel">
-            <h3>
-              <Star size={16} /> {oppClub.shortName} danger men
-            </h3>
-            <ol className="pm-xi pm-stars">
-              {oppStars.map((p) => (
-                <li key={p.id}>
-                  <span className={`pm-xi-pos pos-${groupForPosition(p.position).toLowerCase()}`}>{p.position}</span>
-                  <span className="pm-xi-name">
-                    <b>{p.number}</b> {p.name}
-                  </span>
-                  <span className="pm-xi-ovr">{playerOverall(p)}</span>
-                </li>
-              ))}
-            </ol>
-            <div className="pm-opp-note">
-              <span>Team rating</span>
-              <strong>{oppRating}</strong>
+        <div className="fc-overall">
+          <div className="fc-overall-row">
+            <span className="fc-overall-val">{homeOverall}</span>
+            <div className="fc-overall-track">
+              <i style={{ width: `${Math.min(100, homeOverall)}%` }} />
+              <b style={{ left: `${Math.min(100, homeOverall)}%` }} />
             </div>
-            <p className="pm-hint">
-              {oppClub.bio}
-            </p>
+            <span className="fc-overall-label">Overall</span>
+            <div className="fc-overall-track is-away">
+              <i style={{ width: `${Math.min(100, awayOverall)}%` }} />
+              <b style={{ left: `${Math.min(100, awayOverall)}%` }} />
+            </div>
+            <span className="fc-overall-val">{awayOverall}</span>
           </div>
-        </section>
+        </div>
+
+        <div className="fc-infobar">
+          <span>
+            <b>Stadium</b> {venue}
+          </span>
+          <span>
+            <b>Length</b> {lengthLabel}
+          </span>
+          <span>
+            <b>Difficulty</b> {prefs.difficulty}
+          </span>
+          <span>
+            <b>Condition</b> Clear night
+          </span>
+          <span>
+            <b>Kick-off</b> {formatDateLong(date)}
+          </span>
+        </div>
+
+        <p className="fc-prematch-note">
+          {DIFFICULTY_INFO[prefs.difficulty].blurb} {CAMERA_MODES.find((cam) => cam.id === prefs.camera)?.blurb}
+        </p>
       </main>
     </div>
   );

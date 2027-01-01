@@ -727,6 +727,8 @@ export function PlayableMatch({
   const stHome: ArcadeTeamStats = s.stats[0];
   const stAway: ArcadeTeamStats = s.stats[1];
   const passPct = (st: ArcadeTeamStats) => (st.passes > 0 ? Math.round((st.passesCompleted / st.passes) * 100) : 80);
+  const oppHighlight =
+    s.players.find((p) => p.team !== userTeam && p.role === 'FWD') ?? s.players.find((p) => p.team !== userTeam);
   const goalScorer = hud.lastGoal ? s.players.find((p) => p.id === hud.lastGoal?.scorerId) : null;
   const goalAssist = hud.lastGoal ? s.players.find((p) => p.id === hud.lastGoal?.assistId) : null;
   const goalTeamName = hud.lastGoal ? (hud.lastGoal.team === 0 ? homeShort : awayShort) : '';
@@ -750,23 +752,21 @@ export function PlayableMatch({
   return (
     <div className={`play-root${userTeam === 0 ? ' user-home' : ' user-away'}`}>
       <div className="play-hud">
-        <div className="scoreboard">
-          <div className="sb-team sb-home">
+        <div className="fc-hud-score">
+          <span className="fc-hsc-crest">
             <Crest club={homeClub} size={30} />
-            <span className="sb-name">{homeShort}</span>
-          </div>
-          <div className="sb-middle">
-            <span className="sb-score">{hud.score[0]}</span>
-            <span className="sb-clock">
-              <strong>{hud.minute}'</strong>
-              <small>{halfLengthLabel}</small>
-            </span>
-            <span className="sb-score">{hud.score[1]}</span>
-          </div>
-          <div className="sb-team sb-away">
-            <span className="sb-name">{awayShort}</span>
+          </span>
+          <span className="fc-hsc-team">{homeShort}</span>
+          <span className="fc-hsc-goals">{hud.score[0]}</span>
+          <span className="fc-hsc-clock">
+            <strong>{hud.minute}'</strong>
+            <small>{halfLengthLabel}</small>
+          </span>
+          <span className="fc-hsc-goals">{hud.score[1]}</span>
+          <span className="fc-hsc-team">{awayShort}</span>
+          <span className="fc-hsc-crest">
             <Crest club={awayClub} size={30} />
-          </div>
+          </span>
         </div>
         {eventPill && (
           <div className="play-event-pill" key={eventPill} role="status">
@@ -868,23 +868,49 @@ export function PlayableMatch({
         )}
       </div>
 
-      {!touchMode && (
-        <div className="match-cluster" aria-hidden="true">
-          <div className="radar-wrap">
-            <canvas ref={radarRef} width={344} height={184} className="match-radar" />
-          </div>
-          <div className="ctrl-card">
-            <span className="ctrl-num">{hud.ctrlNumber}</span>
-            <span className="ctrl-info">
-              <strong>{hud.ctrlName}</strong>
-              <small>{ROLE_LABEL[hud.ctrlRole] ?? hud.ctrlRole}</small>
-            </span>
-            <span className="ctrl-stamina">
-              <i style={{ width: `${Math.round(hud.stamina * 100)}%` }} />
-            </span>
-          </div>
+      <div className="fc-hud-radar" aria-hidden="true">
+        <div className="radar-wrap">
+          <canvas ref={radarRef} width={344} height={184} className="match-radar" />
         </div>
-      )}
+      </div>
+
+      <div className="fc-hud-card fc-hud-user">
+        <span className="fc-hcard-crest">
+          <Crest club={userTeam === 0 ? homeClub : awayClub} size={36} />
+        </span>
+        <div className="fc-hcard-body">
+          <span className="fc-hcard-name">
+            <b>{hud.ctrlNumber}</b> {hud.ctrlName}
+          </span>
+          <span className="fc-hcard-bar">
+            <i style={{ width: `${Math.round(hud.stamina * 100)}%` }} />
+          </span>
+          <span className="fc-hcard-role">{ROLE_LABEL[hud.ctrlRole] ?? hud.ctrlRole}</span>
+        </div>
+      </div>
+
+      <div className="fc-hud-card fc-hud-opp">
+        <div className="fc-hcard-body">
+          <span className="fc-hcard-name">
+            {oppHighlight ? (
+              <>
+                <b>{oppHighlight.number}</b> {oppHighlight.name}
+              </>
+            ) : (
+              awayShort
+            )}
+          </span>
+          <span className="fc-hcard-bar is-opp">
+            <i style={{ width: '72%' }} />
+          </span>
+          <span className="fc-hcard-role">
+            {userTeam === 0 ? awayShort : homeShort} · CPU
+          </span>
+        </div>
+        <span className="fc-hcard-crest">
+          <Crest club={userTeam === 0 ? awayClub : homeClub} size={36} />
+        </span>
+      </div>
 
       {!touchMode && (
         <div className="play-keybar">

@@ -398,7 +398,7 @@ export function createCareer(input: {
     base,
     'club',
     'Your club pack is ready',
-    `Football 27 uses real Premier League and Women's Super League clubs and real player names. Squads are based on the 2026/27 line-ups and carried into the game's fictional 2027/28 season; ratings, wages and development are the game's own estimates.\n\nClub crests and league logos are official marks of their owners, used for identification only. The game also checks its live data feed for newer squads and crests while you play. Football 27 is independent and not affiliated with any league, club or player.\n\nThe Licensing screen in the Club menu holds the full register, the data notes and the open-source notices for the software that powers the game.`,
+    `FC 27 uses real Premier League and Women's Super League clubs and real player names. Squads are based on the 2026/27 line-ups and carried into the game's fictional 2027/28 season; ratings, wages and development are the game's own estimates.\n\nClub crests and league logos are official marks of their owners, used for identification only. The game also checks its live data feed for newer squads and crests while you play. FC 27 is independent and not affiliated with any league, club or player.\n\nThe Licensing screen in the Club menu holds the full register, the data notes and the open-source notices for the software that powers the game.`,
   );
   if (base.international.nationId) {
     const nationName = NATIONS[base.international.nationId]?.name ?? 'your nation';

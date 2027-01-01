@@ -151,7 +151,7 @@ export function TitlePage({ savedCareer, onStart, onContinue }: TitlePageProps) 
     career: {
       id: 'career',
       label: 'Career Mode',
-      mark: 'F27',
+      mark: 'FC27',
       meta: savedCareer ? `${savedTeamFull} · ${savedProgress}` : '34 clubs · 680 real players',
       title: 'Take the club all the way.',
       sub: 'Play every match · Sign new stars · Win the league',
@@ -327,13 +327,13 @@ export function TitlePage({ savedCareer, onStart, onContinue }: TitlePageProps) 
       <div className="home-shade" aria-hidden="true" />
 
       <header className="home-top">
-        <div className="home-brand" aria-label="Football 27">
+        <div className="home-brand" aria-label="FC 27">
           <span className="home-brand-mark" aria-hidden="true">
             F<b>27</b>
           </span>
           <span className="home-brand-div" aria-hidden="true" />
           <span className="home-brand-text">
-            <strong>Football 27</strong>
+            <strong>FC 27</strong>
             <span>2027/28</span>
           </span>
         </div>
@@ -414,7 +414,7 @@ export function TitlePage({ savedCareer, onStart, onContinue }: TitlePageProps) 
                 </button>
                 <div className="home-options-sep" role="separator" />
                 <p className="home-options-about">
-                  Football 27 is an independent game. Not affiliated with any league, club or player.
+                  FC 27 is an independent game. Not affiliated with any league, club or player.
                 </p>
               </div>
             )}
@@ -524,7 +524,7 @@ export function TitlePage({ savedCareer, onStart, onContinue }: TitlePageProps) 
           title={savedCareer ? `Continue ${savedTeamFull} career` : 'Start a career'}
         >
           <span className="home-hub-art" aria-hidden="true">
-            {savedClub ? <Crest club={savedClub} size={34} /> : <b>F27</b>}
+            {savedClub ? <Crest club={savedClub} size={34} /> : <b>FC27</b>}
           </span>
           <span className="home-hub-text">
             <strong>{savedCareer ? savedTeamShort : 'Career mode'}</strong>
