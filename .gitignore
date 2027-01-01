@@ -1,9 +1,0 @@
-node_modules/
-dist/
-public/data/live.json
-*.tsbuildinfo
-shots-*.png
-.DS_Store
-*.local
-
-shots/
