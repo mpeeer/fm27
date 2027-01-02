@@ -1,5 +1,6 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { TEAM_BY_ID, assetUrl } from '../../js/clubs.js';
 
 const SIZES: Record<string, string> = {
   xs: 'w-6',
@@ -11,19 +12,39 @@ const SIZES: Record<string, string> = {
 
 type CrestTeam = {
   id?: string;
+  name?: string;
   short: string;
   primary: string;
   secondary: string;
   pattern?: string;
+  crest?: string | null;
 };
 
-/** Original fictional club crest generated from the club's colours and kit pattern. */
+/** Club crest: the real club crest image when one is bundled, else a drawn badge from the club's colours. */
 export function ClubCrest({ team, size = 'md', className }: { team: CrestTeam; size?: keyof typeof SIZES; className?: string }) {
+  const [failedCrest, setFailedCrest] = useState<string | null>(null);
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const clipId = `crest-clip-${uid}`;
   const shadeId = `crest-shade-${uid}`;
   const pattern = team.pattern || 'solid';
   const shield = 'M32 3 58 11v22c0 14-11 24-26 31C17 57 6 47 6 33V11L32 3Z';
+  const crestFile = team.crest || (team.id && (TEAM_BY_ID as any)[team.id]?.crest) || null;
+
+  if (crestFile && failedCrest !== crestFile) {
+    return (
+      <img
+        src={assetUrl(crestFile)}
+        alt=""
+        aria-hidden="true"
+        decoding="async"
+        draggable={false}
+        onError={() => setFailedCrest(crestFile)}
+        className={cn('aspect-square shrink-0 object-contain', SIZES[size] || SIZES.md, className)}
+        style={{ height: 'auto' }}
+      />
+    );
+  }
+
   return (
     <svg
       viewBox="0 0 64 68"

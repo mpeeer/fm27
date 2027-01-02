@@ -8,7 +8,9 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ClubCrest } from '@/components/ClubCrest';
+import { PlayerFace } from '@/components/PlayerFace';
 import { PageHeader } from '@/components/Shared';
+import { faceFor } from '../../js/credits.js';
 import {
   POS_LABEL, ROLE_GROUP, ROLE_LABEL, TEAM_BY_ID, formatMoney, formatValue, formatWage, getBench, getPlayer,
   getStarters, sellPlayer, sellValue, squadRating, swapWithStarter, wageBill,
@@ -34,6 +36,7 @@ function Meter({ label, value, display }: { label: string; value: number; displa
 
 export function SquadPage({ career, onChanged }: { career: any; onChanged: () => void }) {
   const [modal, setModal] = useState<Modal>(null);
+  const [faceFailed, setFaceFailed] = useState<string | null>(null);
   const sellDone = useRef(false);
   const club = TEAM_BY_ID[career.clubId];
   const starters = getStarters(career, career.clubId);
@@ -46,6 +49,9 @@ export function SquadPage({ career, onChanged }: { career: any; onChanged: () =>
   const detail = modal?.type === 'detail' ? getPlayer(career, modal.id) : null;
   const swapPlayer = modal?.type === 'swap' ? getPlayer(career, modal.id) : null;
   const sellTarget = modal?.type === 'sell' ? getPlayer(career, modal.id) : null;
+  const detailCredit = detail ? faceFor(detail.name) : null;
+  // Show the photo credit only while the photo itself is on screen.
+  const showCredit = !!(detailCredit && detail.face && faceFailed !== detail.face);
 
   const roleCode = (p: any) => (p.starter ? p.slot : p.pos);
   const groupOf = (p: any) => (p.starter ? ROLE_GROUP[p.slot] : p.pos);
@@ -93,6 +99,7 @@ export function SquadPage({ career, onChanged }: { career: any; onChanged: () =>
         <span className="num w-7 shrink-0 text-right text-[1.25rem] leading-none text-ink-soft">
           {p.number}
         </span>
+        <PlayerFace name={p.name} face={p.face} size="sm" />
         <span className={cn('pos-chip shrink-0', `pos-${group}`)} title={roleName(p)}>
           {roleCode(p)}
         </span>
@@ -104,9 +111,19 @@ export function SquadPage({ career, onChanged }: { career: any; onChanged: () =>
             ) : null}
           </span>
           <span className="mt-0.5 flex items-center gap-2 text-[11px] text-ink-soft">
-            <span className="truncate">{roleName(p)}</span>
-            <span className="hidden h-3 w-px bg-ink/20 sm:inline-block" aria-hidden="true" />
-            <span className="hidden shrink-0 sm:inline">Age {p.age}</span>
+            {isStarter ? (
+              <>
+                <span className="truncate">{roleName(p)}</span>
+                <span className="hidden h-3 w-px bg-ink/20 sm:inline-block" aria-hidden="true" />
+              </>
+            ) : null}
+            <span className="shrink-0">Age {p.age}</span>
+            {p.nationality ? (
+              <>
+                <span className="hidden h-3 w-px bg-ink/20 md:inline-block" aria-hidden="true" />
+                <span className="hidden shrink-0 md:inline">{p.nationality}</span>
+              </>
+            ) : null}
           </span>
         </span>
         {isStarter ? (
@@ -229,7 +246,9 @@ export function SquadPage({ career, onChanged }: { career: any; onChanged: () =>
             <Info className="mt-0.5 size-4 shrink-0 text-ink-soft" />
             <p>
               Selling a starter automatically promotes the best available substitute (or an academy player) into that
-              role. New signings join the bench first. All players are fictional.
+              role. New signings join the bench first. Squad lists follow public 2026/27 records; ratings and values
+              are game estimates. Photos are free Wikimedia Commons images, credited on the player profile and the
+              Licensing tab.
             </p>
           </div>
         </div>
@@ -237,7 +256,7 @@ export function SquadPage({ career, onChanged }: { career: any; onChanged: () =>
 
       {/* ---------- Player detail ---------- */}
       <Dialog open={!!detail} onOpenChange={(open) => { if (!open) setModal(null); }}>
-        <DialogContent className="paper-dialog sm:max-w-lg">
+        <DialogContent className="paper-dialog max-h-[92dvh] overflow-y-auto sm:max-w-lg">
           {detail ? (
             <>
               <DialogHeader>
@@ -247,11 +266,13 @@ export function SquadPage({ career, onChanged }: { career: any; onChanged: () =>
                 </div>
                 <DialogTitle className="display text-[2.1rem] leading-none">{detail.name}</DialogTitle>
                 <DialogDescription className="text-[0.86rem] text-ink-soft">
-                  Number {detail.number}, {roleName(detail).toLowerCase()}, age {detail.age}, {club.name}
+                  Number {detail.number}, {roleName(detail).toLowerCase()}, age {detail.age}
+                  {detail.nationality ? `, ${detail.nationality}` : ''}, {club.name}
                 </DialogDescription>
               </DialogHeader>
 
-              <div className="flex items-center gap-4 rounded-[12px] bg-paper p-3.5">
+              <div className="flex items-center gap-3 rounded-[12px] bg-paper p-3.5 sm:gap-4">
+                <PlayerFace name={detail.name} face={detail.face} size="lg" onPhotoFail={() => setFaceFailed(detail.face)} />
                 <div className="flex size-[68px] shrink-0 flex-col items-center justify-center rounded-[12px] bg-ink text-paper-2">
                   <span className="num text-[2.2rem]">{detail.rating}</span>
                   <span className="text-[0.62rem] font-semibold text-paper-2/70">OVR</span>
@@ -263,7 +284,7 @@ export function SquadPage({ career, onChanged }: { career: any; onChanged: () =>
                     ['Market value', formatValue(detail.value)],
                     ['Wage', formatWage(detail.wage)],
                     ['Sell value', formatValue(sellValue(detail))],
-                    ['Number', `#${detail.number}`],
+                    ['Nationality', detail.nationality || '—'],
                   ].map(([k, v]) => (
                     <div key={k as string} className="min-w-0">
                       <dt className="label">{k}</dt>
@@ -272,6 +293,24 @@ export function SquadPage({ career, onChanged }: { career: any; onChanged: () =>
                   ))}
                 </dl>
               </div>
+
+              {showCredit && detailCredit ? (
+                <p className="text-[0.72rem] leading-relaxed text-ink-faint">
+                  Photo: {detailCredit.artist}, {detailCredit.license}, via Wikimedia Commons.{' '}
+                  <a
+                    href={detailCredit.creditUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink"
+                  >
+                    Source file
+                  </a>
+                </p>
+              ) : (
+                <p className="text-[0.72rem] leading-relaxed text-ink-faint">
+                  No photo is shown for this player; the initials card stands in.
+                </p>
+              )}
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <Meter label="Form" value={(detail.form / 5) * 100} display={`${detail.form.toFixed(1)} / 5`} />
@@ -337,6 +376,7 @@ export function SquadPage({ career, onChanged }: { career: any; onChanged: () =>
                     onClick={() => doSwap(s.id)}
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
+                      <PlayerFace name={s.name} face={s.face} size="xs" />
                       <span className={cn('pos-chip pos-' + ROLE_GROUP[s.slot])}>{s.slot}</span>
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-semibold">{s.name}</span>

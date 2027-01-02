@@ -584,9 +584,15 @@ body {
   outline-offset: -3px;
 }
 @media (max-width: 520px) {
+  /* Six tabs (including Licensing) wrap onto a second row on very narrow phones instead of hiding. */
+  .nav-tabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    row-gap: 0;
+  }
   .nav-tabs [role="tab"] {
-    padding: 0 0.62rem;
-    font-size: 0.9rem;
+    padding: 0 0.34rem;
+    font-size: 0.8rem;
   }
 }
 

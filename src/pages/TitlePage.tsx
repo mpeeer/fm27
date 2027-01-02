@@ -7,7 +7,7 @@ import {
 import { ClubCrest } from '@/components/ClubCrest';
 import { ordinal, ptsLabel } from '@/components/Shared';
 import {
-  TEAMS, TEAM_BY_ID, computeTable, formatMoney, getUserFixture, seasonLabel, teamName,
+  LEAGUES, TEAM_BY_ID, computeTable, formatMoney, getUserFixture, leagueName, seasonLabel, teamName,
 } from '../../js/career.js';
 
 export function TitlePage({
@@ -90,7 +90,7 @@ export function TitlePage({
                       <div className="min-w-0">
                         <dt className="label">League</dt>
                         <dd className="truncate text-[0.86rem] font-semibold">
-                          {row ? `${row.position}${ordinal(row.position)} place, ${ptsLabel(row.pts)}` : 'Season ready'}
+                          {leagueName(save)} · {row ? `${row.position}${ordinal(row.position)} place, ${ptsLabel(row.pts)}` : 'season ready'}
                         </dd>
                       </div>
                       <div className="min-w-0">
@@ -134,7 +134,7 @@ export function TitlePage({
               </button>
               {!save ? (
                 <span className="text-[0.82rem] text-[#f5f6f2]/65">
-                  {TEAMS.length} clubs, {TEAMS.length * 2 - 2} matchdays and a full 3D match engine
+                  {LEAGUES.men.clubs} Premier League clubs, {LEAGUES.women.clubs} Women's Super League clubs, real 2026/27 squads and a full 3D match engine
                 </span>
               ) : null}
             </div>
@@ -143,8 +143,9 @@ export function TitlePage({
 
         <footer className="flex flex-col gap-2 px-5 pb-5 text-[0.72rem] leading-relaxed text-[#f5f6f2]/55 sm:flex-row sm:items-end sm:justify-between sm:px-10">
           <p className="max-w-[64ch]">
-            Golden Goal League is a fictional competition. All clubs, players, kits, crests, stadiums and faces are
-            original and invented for this game; real leagues, clubs and player likenesses are not included.
+            Golden Goal 27 is an independent fan project with no official licences. Real competition, club and
+            player names, crests and squad lists are shown for identification only. Player photos are free Wikimedia
+            Commons images with credits on the Licensing tab; ratings, values and results are game estimates.
           </p>
           <p className="hidden max-w-[40ch] text-right sm:block">
             Keyboard: WASD to move, Z pass, X shoot. Mouse: aim, left click pass, right click shoot

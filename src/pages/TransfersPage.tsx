@@ -5,10 +5,11 @@ import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ClubCrest } from '@/components/ClubCrest';
+import { PlayerFace } from '@/components/PlayerFace';
 import { PageHeader } from '@/components/Shared';
 import {
-  POS_LABEL, POS_ORDER, TEAM_BY_ID, buyPlayer, formatMoney, formatValue, formatWage, getPlayer, getSquad,
-  listMarket, teamName, wageBill,
+  POS_LABEL, POS_ORDER, SQUAD_CAP, TEAM_BY_ID, buyPlayer, formatMoney, formatValue, formatWage, getPlayer, getSquad,
+  leagueTeams, listMarket, teamName, wageBill,
 } from '../../js/career.js';
 
 const PAGE_SIZE = 40;
@@ -22,6 +23,7 @@ export function TransfersPage({ career, onChanged }: { career: any; onChanged: (
   const [error, setError] = useState<string | null>(null);
 
   const club = TEAM_BY_ID[career.clubId];
+  const otherClubs = Math.max(1, leagueTeams(career.leagueId).length - 1);
   const squad = getSquad(career, career.clubId);
   const market = listMarket(career, { pos, query, sort });
   const shown = market.slice(0, visible);
@@ -59,7 +61,7 @@ export function TransfersPage({ career, onChanged }: { career: any; onChanged: (
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Transfer market"
-        lead="Scout and sign fictional players from all 12 clubs. Fees are paid from your transfer budget; new signings join the bench and can be promoted in the Squad tab."
+        lead="Scout and sign players from the other clubs in your league. Fees are paid from your transfer budget; new signings join the bench and can be promoted in the Squad tab."
       >
         <span className="chip chip-outline">
           <ClubCrest team={club} size="xs" />
@@ -80,14 +82,14 @@ export function TransfersPage({ career, onChanged }: { career: any; onChanged: (
         <div className="border-b border-ink/15 p-4 sm:border-b-0 sm:border-l sm:p-5">
           <div className="label">Squad size</div>
           <div className="num mt-1.5 flex items-baseline gap-2 text-[2.2rem]">
-            {squad.length}<span className="font-sans text-[0.8rem] font-semibold text-ink-soft">of 22 players</span>
+            {squad.length}<span className="font-sans text-[0.8rem] font-semibold text-ink-soft">of {SQUAD_CAP} players</span>
           </div>
           <div className="mt-1 text-[0.8rem] text-ink-soft">Wage bill {formatWage(wageBill(career))}</div>
         </div>
         <div className="border-ink/15 p-4 sm:border-l sm:p-5">
           <div className="label">Players scouted</div>
           <div className="num mt-1.5 text-[2.2rem]">{market.length}</div>
-          <div className="mt-1 text-[0.8rem] text-ink-soft">Across 11 other clubs, all fictional</div>
+          <div className="mt-1 text-[0.8rem] text-ink-soft">Across {otherClubs} other clubs in your league</div>
         </div>
       </section>
 
@@ -170,6 +172,7 @@ export function TransfersPage({ career, onChanged }: { career: any; onChanged: (
                       <tr key={p.id} className="row-pick">
                         <td className="py-2 pl-4 sm:pl-5">
                           <button type="button" className="flex min-w-0 items-center gap-2.5 text-left" onClick={() => openSign(p.id)}>
+                            <PlayerFace name={p.name} face={p.face} size="sm" />
                             <ClubCrest team={t} size="sm" />
                             <span className="min-w-0">
                               <span className="block truncate text-sm font-semibold text-ink">{p.name}</span>
@@ -233,8 +236,8 @@ export function TransfersPage({ career, onChanged }: { career: any; onChanged: (
         <Info className="mt-0.5 size-4 shrink-0 text-ink-soft" />
         <p>
           Want to sell? Open the <b className="font-semibold text-ink">Squad</b> tab and choose a player.
-          Selling pays 85% of market value. All clubs, players, fees and kits are fictional; real leagues and players
-          need official licences and are not included.
+          Selling pays 85% of market value. Squad lists follow public 2026/27 records; ratings, fees and wages are
+          game estimates. Real crests appear for identification only, and photo credits are on the Licensing tab.
         </p>
       </div>
 
@@ -247,13 +250,14 @@ export function TransfersPage({ career, onChanged }: { career: any; onChanged: (
                 <span className="label">Transfer offer</span>
                 <DialogTitle className="display text-[2rem] leading-none">Sign {signPlayer.name}</DialogTitle>
                 <DialogDescription className="text-[0.86rem] leading-relaxed text-ink-soft">
-                  {signPlayer.age}-year-old {POS_LABEL[signPlayer.pos]?.toLowerCase()} from {clubOfSign ? clubOfSign.name : 'the market'}.
+                  {signPlayer.nationality ? `${signPlayer.nationality} ` : ''}{signPlayer.age}-year-old {POS_LABEL[signPlayer.pos]?.toLowerCase()} from {clubOfSign ? clubOfSign.name : 'the market'}.
                   {signPlayer.starter ? ' They are a starter at their club, so that club will promote a replacement.' : ''}
                 </DialogDescription>
               </DialogHeader>
 
               <div className="flex items-center gap-3 rounded-[12px] bg-paper p-3">
-                {clubOfSign ? <ClubCrest team={clubOfSign} size="md" /> : null}
+                <PlayerFace name={signPlayer.name} face={signPlayer.face} size="md" />
+                {clubOfSign ? <ClubCrest team={clubOfSign} size="sm" /> : null}
                 <div className="min-w-0 flex-1">
                   <div className="display truncate text-[1.35rem] leading-none">{signPlayer.name}</div>
                   <div className="mt-1.5 text-[0.76rem] text-ink-soft">

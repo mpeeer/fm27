@@ -5,8 +5,8 @@ import { cn } from '@/lib/utils';
 import { ClubCrest } from '@/components/ClubCrest';
 import { FormChips, inkOn, ordinal, ptsLabel } from '@/components/Shared';
 import {
-  LEAGUE_NAME, TEAM_BY_ID, TEAM_NOTES, computeTable, fixtureOpponent, formatMoney,
-  formatWage, getUserFixture, isUserHome, seasonLabel, squadRating, stadiumName, teamName, wageBill,
+  TEAM_BY_ID, computeTable, fixtureOpponent, formatMoney,
+  formatWage, getUserFixture, isUserHome, leagueName, seasonLabel, squadRating, stadiumName, teamName, teamNote, wageBill,
 } from '../../js/career.js';
 import type { CareerPage } from '@/components/CareerShell';
 
@@ -86,7 +86,7 @@ export function HubPage({
                     <div className="display truncate text-[1.7rem] leading-none">{team.name}</div>
                     <div className="mt-1 flex items-center gap-2 text-[0.78rem] font-medium">
                       <span className="truncate">
-                        {tRow && tRow.played > 0 ? `${tRow.position}${ordinal(tRow.position)} place, ${ptsLabel(tRow.pts)}` : `${team.rating.toFixed(1)} rating`}
+                        {tRow && tRow.played > 0 ? `${tRow.position}${ordinal(tRow.position)} place, ${ptsLabel(tRow.pts)}` : `${Math.round(team.rating * 20)} rating`}
                       </span>
                       {isUser ? (
                         <span className="rounded-[5px] px-1.5 py-0.5 text-[0.68rem] font-bold leading-none" style={{ background: onColor, color: team.primary }}>
@@ -113,14 +113,14 @@ export function HubPage({
               </div>
               <div className="min-w-0">
                 <div className="label">Opponent style</div>
-                <div className="mt-1 text-[0.9rem] font-semibold leading-snug">{TEAM_NOTES[oppId] || 'Balanced football'}</div>
+                <div className="mt-1 text-[0.9rem] font-semibold leading-snug">{teamNote(oppId)}</div>
               </div>
               <div className="min-w-0">
                 <div className="label">Opponent rating</div>
                 <div className="mt-1 flex items-center gap-2">
-                  <span className="num text-[1.3rem]">{oppTeam.rating.toFixed(1)}</span>
+                  <span className="num text-[1.3rem]">{Math.round(oppTeam.rating * 20)}</span>
                   <span className="text-[0.8rem] text-ink-soft">
-                    {oppRow && oppRow.played > 0 ? `${oppRow.position}${ordinal(oppRow.position)} place` : 'of 5'}
+                    {oppRow && oppRow.played > 0 ? `${oppRow.position}${ordinal(oppRow.position)} place` : `of ${table.length} clubs`}
                   </span>
                 </div>
               </div>
@@ -221,7 +221,7 @@ export function HubPage({
             <div className="flex items-end justify-between gap-3 px-4 pb-3 pt-4 sm:px-5 sm:pt-5">
               <div>
                 <h2 className="display text-[1.65rem]">League table</h2>
-                <p className="label mt-0.5">{LEAGUE_NAME}, {seasonLabel(career.season)} season</p>
+                <p className="label mt-0.5">{leagueName(career)}, {seasonLabel(career.season)} season</p>
               </div>
               <button type="button" className="btn btn-quiet btn-sm" onClick={() => onNavigate('table')}>
                 Full table

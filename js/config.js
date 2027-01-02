@@ -1,4 +1,10 @@
-/* Golden Goal — shared configuration: world geometry, clubs and match rules. */
+/* Golden Goal 27 — shared configuration: world geometry, clubs and match rules. */
+import { CLUBS, TEAM_BY_ID, LEAGUES, LEAGUE_IDS, leagueTeams, assetUrl } from './clubs.js';
+
+/* Clubs: the real Premier League and Women's Super League clubs live in js/clubs.js.
+   TEAMS keeps every club of both leagues so lookups by id work everywhere. */
+export const TEAMS = CLUBS;
+export { TEAM_BY_ID, LEAGUES, LEAGUE_IDS, leagueTeams, assetUrl };
 
 export const WORLD = { w: 1400, h: 940 };
 
@@ -37,95 +43,6 @@ export const FORMATION = {
 };
 
 export const DEFAULT_STYLE = { tempo: 0.5, direct: 0.45, press: 0.55, width: 0.58, line: 0.5 };
-
-export const TEAMS = [
-  {
-    id: 'harbour', name: 'Harbour Athletic', short: 'HAR', city: 'Harbour',
-    primary: '#1f6bff', secondary: '#eaf2ff', shorts: '#0f2a66', ink: '#ffffff',
-    keeper: '#ffd23f', keeperInk: '#1a1402', pattern: 'sash', rating: 4.0,
-    style: { tempo: 0.46, direct: 0.36, press: 0.52, width: 0.62, line: 0.52 },
-    roster: ['Finn Mercer', 'Leo Tanaka', 'Marco Bell', 'Idris Cole', 'Nico Vega', 'Jonah Price', 'Adil Rahman', 'Elliot Shaw', 'Kai Bennett', 'Rui Matos', 'Danny Okafor'],
-  },
-  {
-    id: 'camden', name: 'Camden Rovers', short: 'CAM', city: 'Camden',
-    primary: '#e23a4e', secondary: '#fff1e6', shorts: '#f2f3f7', ink: '#ffffff',
-    keeper: '#2ee6c5', keeperInk: '#04231d', pattern: 'stripes', rating: 4.5,
-    style: { tempo: 0.66, direct: 0.6, press: 0.8, width: 0.64, line: 0.68 },
-    roster: ['Tomas Kral', 'Jude Abbott', 'Rafa Soria', 'Milan Hart', 'Emre Kaya', 'Callum Doyle', 'Youssef Haddad', 'Josh Kilby', 'Andre Voss', 'Charlie Rook', 'Dele Bassey'],
-  },
-  {
-    id: 'vale', name: 'Vale Rangers', short: 'VAL', city: 'Vale',
-    primary: '#18a558', secondary: '#f2fff8', shorts: '#0d2b1b', ink: '#ffffff',
-    keeper: '#ff9f1c', keeperInk: '#2a1503', pattern: 'hoops', rating: 3.5,
-    style: { tempo: 0.6, direct: 0.5, press: 0.64, width: 0.5, line: 0.52 },
-    roster: ['Owen Pryce', 'Kofi Mensah', 'Lars Nyberg', 'Sami Odeh', 'Toby Quinn', 'Rob Keane', 'Ismail Nor', 'Gus Lindholm', 'Ethan Pike', 'Marek Duda', 'Neil Barrow'],
-  },
-  {
-    id: 'kingsport', name: 'Kingsport FC', short: 'KGS', city: 'Kingsport',
-    primary: '#ffcf3a', secondary: '#14181f', shorts: '#14181f', ink: '#14181f',
-    keeper: '#7b3fe4', keeperInk: '#ffffff', pattern: 'halves', rating: 4.0,
-    style: { tempo: 0.72, direct: 0.7, press: 0.58, width: 0.7, line: 0.58 },
-    roster: ['Abel Ortiz', 'Darius Wynn', 'Jonas Feld', 'Kenji Mori', 'Paul Achebe', 'Matt Lowry', 'Otis Grant', 'Stefan Vukic', 'Jamie Corbin', 'Ibrahim Toure', 'Leon Ashby'],
-  },
-  {
-    id: 'rivermouth', name: 'Rivermouth City', short: 'RIV', city: 'Rivermouth',
-    primary: '#63cdf7', secondary: '#0f2a52', shorts: '#0f2a52', ink: '#0b1a33',
-    keeper: '#ffd23f', keeperInk: '#1a1402', pattern: 'sash', rating: 3.5,
-    style: { tempo: 0.42, direct: 0.36, press: 0.46, width: 0.62, line: 0.46 },
-    roster: ['Callum Reid', 'Mateo Silva', 'Ari Bauer', 'Femi Adeyemi', 'Luca Moretti', 'Dan Whitlock', 'Noah Penn', 'Yannick Ebou', 'Sean Callaghan', 'Rico Santos', 'Billy Vane'],
-  },
-  {
-    id: 'northgate', name: 'Northgate United', short: 'NOR', city: 'Northgate',
-    primary: '#f4f5f8', secondary: '#1a1f28', shorts: '#1a1f28', ink: '#141a22',
-    keeper: '#ff6b4a', keeperInk: '#ffffff', pattern: 'stripes', rating: 3.5,
-    style: { tempo: 0.36, direct: 0.34, press: 0.42, width: 0.48, line: 0.38 },
-    roster: ['Hugo Lind', 'Petr Novak', 'Zane Carter', 'Musa Diallo', 'Theo Marsh', 'Aaron Holt', 'Kazu Ito', 'Rory MacLeod', 'Sami Nasser', 'Joel Amankwah', 'Pat Dolan'],
-  },
-  {
-    id: 'estrella', name: 'Estrella CF', short: 'EST', city: 'Estrella',
-    primary: '#7b3fe4', secondary: '#ffd23f', shorts: '#2a1660', ink: '#ffffff',
-    keeper: '#2ee6c5', keeperInk: '#04231d', pattern: 'halves', rating: 4.5,
-    style: { tempo: 0.52, direct: 0.44, press: 0.64, width: 0.66, line: 0.56 },
-    roster: ['Iker Solano', 'Bruno Tavares', 'Yuri Koval', 'Denis Marchetti', 'Rafa Quintero', 'Nico Arellano', 'Pablo Serra', 'Diego Mendez', 'Toni Vidal', 'Matias Rojas', 'Javi Fuentes'],
-  },
-  {
-    id: 'olympia', name: 'Olympia FC', short: 'OLY', city: 'Olympia',
-    primary: '#ff7a2f', secondary: '#1a1a1f', shorts: '#1a1a1f', ink: '#1a0d04',
-    keeper: '#3ce0b0', keeperInk: '#04231d', pattern: 'hoops', rating: 4.0,
-    style: { tempo: 0.62, direct: 0.72, press: 0.66, width: 0.56, line: 0.58 },
-    roster: ['Dario Conti', 'Malik Sow', 'Erik Holm', 'Tariq Aziz', 'Vito Romano', 'Goran Petrov', 'Marek Zielinski', 'Lucas Ferreira', 'Bruno Haas', 'Sergio Pardo', 'Karim Bamba'],
-  },
-  {
-    id: 'stonebridge', name: 'Stonebridge Wanderers', short: 'STO', city: 'Stonebridge',
-    primary: '#8f2d3f', secondary: '#ffe9d6', shorts: '#ffe9d6', ink: '#ffffff',
-    keeper: '#3ce0b0', keeperInk: '#04231d', pattern: 'stripes', rating: 4.0,
-    style: { tempo: 0.5, direct: 0.48, press: 0.58, width: 0.58, line: 0.54 },
-    roster: ['Aidan Croft', 'Ruben Vasquez', 'Callum Weir', 'Tobias Lang', 'Nikhil Rao', 'Fraser Dunn', 'Marco Pellegrini', 'Kwame Osei', 'Lukas Brandt', 'Jamie Sutherland', 'Emile Ndiaye'],
-  },
-  {
-    id: 'larkfield', name: 'Larkfield Athletic', short: 'LRK', city: 'Larkfield',
-    primary: '#2fb5a6', secondary: '#f4fffb', shorts: '#0b2a2a', ink: '#ffffff',
-    keeper: '#ffd23f', keeperInk: '#1a1402', pattern: 'hoops', rating: 3.5,
-    style: { tempo: 0.55, direct: 0.42, press: 0.6, width: 0.56, line: 0.5 },
-    roster: ['Dev Malhotra', 'Oscar Lindgren', 'Tunde Balogun', 'Rory Kavanagh', 'Milo Jensen', 'Hector Alvarez', 'Benji Osei', 'Sota Nakamura', 'Freddie Wynn', 'Aleks Petrov', 'Danny Mbeki'],
-  },
-  {
-    id: 'westmoor', name: 'Westmoor City', short: 'WST', city: 'Westmoor',
-    primary: '#ece8df', secondary: '#1b2029', shorts: '#1b2029', ink: '#1b2029',
-    keeper: '#ff6b4a', keeperInk: '#ffffff', pattern: 'stripes', rating: 4.0,
-    style: { tempo: 0.58, direct: 0.52, press: 0.64, width: 0.6, line: 0.56 },
-    roster: ['Sam Whitaker', 'Diego Farias', 'Ollie Renshaw', 'Yusuf Kaya', 'Lars Vestergaard', 'Mateus Rocha', 'Charlie Nunn', 'Ivo Kovac', 'Rashid Bello', 'Niall Docherty', 'Jonty Marsh'],
-  },
-  {
-    id: 'redcliffe', name: 'Redcliffe United', short: 'RDC', city: 'Redcliffe',
-    primary: '#b3282d', secondary: '#f7e6b0', shorts: '#f7e6b0', ink: '#ffffff',
-    keeper: '#4cd7f6', keeperInk: '#04202a', pattern: 'solid', rating: 3.5,
-    style: { tempo: 0.64, direct: 0.66, press: 0.58, width: 0.54, line: 0.5 },
-    roster: ['Matt Kenyon', 'Paulo Andrade', 'Ewan Blair', 'Sami Khelifi', 'Tommy Whelan', 'Dylan Prescott', 'Arjun Mehta', 'Noah Bergstrom', 'Kian Fitzpatrick', 'Marvin Eze', 'Luca Ranieri'],
-  },
-];
-
-export const TEAM_BY_ID = Object.fromEntries(TEAMS.map((t) => [t.id, t]));
 
 /* The difficulty applies to the opponent. The player's AI team-mates always
    use the "normal" profile so the squad feels consistent. */

@@ -1,4 +1,4 @@
-/* Golden Goal 3D — fictional stadium, goals, crowd, floodlights and big screen.
+/* Golden Goal 3D — stadium, goals, crowd, floodlights and big screen.
    Every ground is generated from the home club's colours and identity. */
 import * as THREE from '../../vendor/three/three.module.js';
 import { matchClock } from '../engine.js';
@@ -13,21 +13,6 @@ import {
 } from './textures.js';
 
 const TAU = Math.PI * 2;
-
-const GROUNDS = {
-  harbour: { name: 'Harbour Park', est: 'EST. 1908', variant: 0 },
-  camden: { name: 'Camden Lane', est: 'EST. 1911', variant: 1 },
-  vale: { name: 'Vale Meadow', est: 'EST. 1897', variant: 2 },
-  kingsport: { name: 'Kingsport Arena', est: 'EST. 1923', variant: 0 },
-  rivermouth: { name: 'Riverside Stadium', est: 'EST. 1905', variant: 1 },
-  northgate: { name: 'Northgate Park', est: 'EST. 1899', variant: 2 },
-  estrella: { name: 'Estadio Estrella', est: 'EST. 1917', variant: 0 },
-  olympia: { name: 'Olympia Stadium', est: 'EST. 1921', variant: 1 },
-  stonebridge: { name: 'Stonebridge Park', est: 'EST. 1913', variant: 2 },
-  larkfield: { name: 'Larkfield Stadium', est: 'EST. 1902', variant: 1 },
-  westmoor: { name: 'Westmoor Lane', est: 'EST. 1925', variant: 0 },
-  redcliffe: { name: 'Redcliffe Park', est: 'EST. 1898', variant: 0 },
-};
 
 const SKIN_TONES = ['#f2c9a0', '#e6b58a', '#d29c70', '#b9825b', '#96633f', '#7a4d31', '#5c3a25', '#f5d6b5'];
 const NEUTRALS = ['#2c313a', '#444a55', '#77746c', '#6b2a2a', '#26364f', '#d6d1c6', '#3b4c3b', '#8a6a3f', '#575e6c'];
@@ -113,7 +98,7 @@ export function createStadium({ home, away, aniso = 8 }) {
     for (const g of geos) g.dispose();
   };
 
-  const ground = GROUNDS[home.id] || { name: `${home.city} Park`, est: 'EST. 1900', variant: 0 };
+  const ground = home.ground || { name: home.stadium || `${home.city} Park`, est: `EST. ${home.founded || 1900}`, variant: 0 };
   const variant = ground.variant;
   const rng = rngFor(hashStr(home.id + '|' + away.id));
   const sideRows = variant === 1 ? 11 : variant === 2 ? 13 : 12;

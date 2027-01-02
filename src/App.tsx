@@ -9,6 +9,7 @@ import { SquadPage } from '@/pages/SquadPage';
 import { TransfersPage } from '@/pages/TransfersPage';
 import { FixturesPage } from '@/pages/FixturesPage';
 import { TablePage } from '@/pages/TablePage';
+import { LicensingPage } from '@/pages/LicensingPage';
 import { CareerShell, type CareerPage } from '@/components/CareerShell';
 import { MatchHud, TouchControls } from '@/components/MatchHud';
 import { FullTimeDialog, HalfTimeDialog, PauseDialog } from '@/components/MatchDialogs';
@@ -530,6 +531,7 @@ export default function App() {
             {page === 'transfers' ? <TransfersPage career={career} onChanged={handleCareerChanged} /> : null}
             {page === 'fixtures' ? <FixturesPage career={career} /> : null}
             {page === 'table' ? <TablePage career={career} /> : null}
+            {page === 'licensing' ? <LicensingPage /> : null}
           </CareerShell>
         </div>
       ) : null}

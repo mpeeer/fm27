@@ -1,7 +1,8 @@
 /* Imperative game controller: wraps the match engine, 3D renderer, audio and input.
    React mounts the canvas and UI, then talks to the game through this object. */
 // @ts-nocheck
-import { TEAMS, STEP } from '../../js/config.js';
+import { TEAMS, STEP, assetUrl } from '../../js/config.js';
+import { faceFor } from '../../js/credits.js';
 import { createMatch, stepMatch, startSecondHalf as engineStartSecondHalf, getUserPlayer, matchClock } from '../../js/engine.js';
 import { createRenderer } from '../../js/render.js';
 import { createAudio } from '../../js/audio.js';
@@ -80,8 +81,8 @@ export function createGameController(canvas, initialHandlers = {}) {
 
   function newAttract() {
     const a = TEAMS[Math.floor(Math.random() * TEAMS.length)];
-    let b = TEAMS[Math.floor(Math.random() * TEAMS.length)];
-    if (b.id === a.id) b = TEAMS[(TEAMS.indexOf(a) + 3) % TEAMS.length];
+    const pool = (TEAMS as any[]).filter((t) => t.league === a.league && t.id !== a.id);
+    const b = pool[Math.floor(Math.random() * pool.length)] || TEAMS[0];
     return createMatch({
       homeTeamId: a.id, awayTeamId: b.id, halfLength: 600, difficulty: 'normal', autoUser: true, mode: 'attract',
     });
@@ -92,6 +93,7 @@ export function createGameController(canvas, initialHandlers = {}) {
     const s0 = state.stats[0].possession, s1 = state.stats[1].possession;
     const tot = s0 + s1;
     const p0 = tot > 0 ? Math.round((s0 / tot) * 100) : 50;
+    const face = u ? faceFor(u.name) : null;
     return {
       score: [state.score[0], state.score[1]],
       clock: fmtClock(matchClock(state)),
@@ -104,6 +106,7 @@ export function createGameController(canvas, initialHandlers = {}) {
       user: u ? {
         key: `${state.teams[0].id}|${state.teams[1].id}|${u.id}|${u.name}`,
         name: u.name, number: u.number, role: ROLE_LABEL[u.role] || u.role,
+        photo: face ? assetUrl(`faces/${face.file}`) : null,
         stamina: clamp(u.stamina, 0, 1),
       } : null,
       charging: !!(state.userAiming && state.userCharge > 0),

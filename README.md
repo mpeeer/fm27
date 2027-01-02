@@ -1,14 +1,21 @@
 # Golden Goal 27 — football manager career mode with 3D matches
 
-A browser football **manager career mode** with a full 3D eleven-a-side match engine. Choose a club, manage a 4-4-2 squad, work the transfer market, play every matchday in 3D or quick-sim it, and take your club through season after season.
+A browser football **manager career mode** with a full 3D eleven-a-side match engine. Manage a real club from the **Premier League** (20 clubs, 38 matchdays) or the **Women's Super League** (14 clubs, 26 matchdays), work the transfer market with a real 2026/27 squad, play every matchday in 3D or quick-sim it, and take your club through season after season.
 
 The interface has a light matchday-programme look: chalk paper, pine ink and each club's own colours, set in Geist and Barlow Condensed. It is built with **React 19, Tailwind CSS v4 and shadcn/ui** and is an original design with its own **Golden Goal 27** brand.
 
-## Licensing: fictional clubs only
+## Licensing and credits
 
-The **Golden Goal League** is a fictional competition. All 12 clubs, their squads, kits, crests, stadiums, player faces and news stories are invented for this game.
+Golden Goal 27 is an independent fan project. **It holds no official licence, endorsement or partnership with any league, club or player.**
 
-**Real licensed teams, leagues, players, kits, stadiums and player likenesses are not included.** Those assets need official licence agreements that this project does not have. Nothing in this project uses real club badges, real player names, real kits or real competition logos.
+- **Competitions and clubs.** The Premier League, the Women's Super League and their 34 clubs are real, as are nicknames, cities, home grounds, foundation years and colours. The official club crests in `public/crests/` and league logos in `public/logos/` are the trademarks of their owners. They appear **for identification only**, without a licence from those owners.
+- **Squads.** The 2026/27 first-team squads (20 players per club, 34 clubs, 680 players) follow public squad lists: names, shirt numbers, positions, ages and nationalities. Ratings, potential, values, wages, tactical styles, the kit patterns in the 3D match, stadium designs and all results are game estimates.
+- **Player photos.** 638 square-cropped photos in `public/faces/` come from Wikimedia Commons under free licences (CC0, public domain, CC BY 2.0, 3.0 and 4.0, CC BY-SA 2.0, 3.0 and 4.0). Each photo keeps its author and licence: the player profile shows the credit and links to the source file, and `public/faces/CREDITS.md` lists every file. The 42 players without a free photo show an initials card.
+- **Women's club crests.** Only London City Lionesses has a separate crest file in this asset set; the other 13 Women's Super League clubs show their parent club's crest for identification. The Licensing tab states this.
+- **In game.** The **Licensing** tab in career lists both competitions and their clubs, every photo credit with search, the data notes and the software notices. The title screen, club selection and transfer screens state this policy too.
+- **Software.** Three.js, React, Vite, Tailwind CSS, Radix UI, Lucide and Sonner under their open-source licences; Geist and Barlow Condensed under the SIL Open Font License 1.1.
+
+Golden Goal 27 is not affiliated with, endorsed by or sponsored by the Premier League, the Women's Super League, the Football Association, any club, league or player. Requests to remove any name, crest or photo will be honoured.
 
 ## Run it
 
@@ -26,17 +33,18 @@ Open the page in a current browser with WebGL 2 (Chrome, Edge, Firefox or Safari
 ## Career mode
 
 1. **Title** — live 3D attract match in the background. A season-ticket card shows your saved career (**Continue career**); otherwise **Start a career** opens club selection.
-2. **Choose your club** — pick any of the 12 fictional clubs as colour cards. Each club has its own colours, kit pattern, crest, ground, squad, rating and board objective. Set your manager name, opponent level (Rookie / Pro / Legend) and half length (3:00, 4:30 or 6:00 for 45 match minutes).
-3. **Hub** — matchday fixture card with both club colours, opponent report, **Play match** or **Quick sim**, a club strip (league position, form, budget, squad rating), board objective and confidence, league snapshot table and club news.
-4. **Squad** — 16-player squad (11 starters by role in a 4-4-2, 5 substitutes). Open any player for the profile: rating, potential, value, wage, form, morale and season stats. Promote a substitute into the XI or sell a player for 85% of market value.
-5. **Transfer market** — search and filter all players from the other 11 clubs by position, sort by rating, potential, fee or age, and sign players from your transfer budget. New signings join the bench.
-6. **Fixtures and results** — all 22 matchdays of the double round-robin season. Your fixture is highlighted; other matchday results are simulated when you finish your match.
-7. **Standings** — full league table with form, top scorers and a board objective panel.
-8. **3D match** — play your next fixture with the full engine. The HUD shows score, clock, possession, your current player with portrait, stamina, shot power and camera, mute and pause buttons. A ring follows the mouse pointer to show the aim point. Pause, restart, exit (abandon), half time and full time dialogs show stats, scorers and cards. Continue adds the result to the table.
+2. **Choose your club** — pick a competition: **Premier League** (20 clubs, 38 matchdays) or **Women's Super League** (14 clubs, 26 matchdays). Club cards show the real crest, club rating (0–100), nickname, city, stadium, foundation year, board objective and transfer budget. Set your manager name, opponent level (Rookie / Pro / Legend) and half length (3:00, 4:30 or 6:00 for 45 match minutes).
+3. **Hub** — matchday fixture card with both real crests and club colours, opponent report, **Play match** or **Quick sim**, a club strip (league position, form, budget, squad rating), board objective and confidence, league snapshot table and club news.
+4. **Squad** — 20-player real squad (11 starters by role in a 4-4-2, 9 substitutes). Rows show the player's photo (or an initials card), shirt number, role, age and nationality. Open any player for the profile: photo with credit, rating, potential, value, wage, form, morale and season stats. Promote a substitute into the XI or sell a player for 85% of market value.
+5. **Transfer market** — search and filter players from the other clubs in your league by name, position, rating, potential, fee or age, and sign players from your transfer budget. New signings join the bench; the squad cap is 24 players.
+6. **Fixtures and results** — all 38 (Premier League) or 26 (Women's Super League) matchdays of the double round-robin season, with real crests and grounds. Your fixture is highlighted; other matchday results are simulated when you finish your match.
+7. **Standings** — full league table with real crests, form, top scorers with faces and a board objective panel.
+8. **3D match** — play your next fixture with the full engine. The HUD shows score, clock, possession, your current player with photo (or generated portrait), number, stamina, shot power and camera, mute and pause buttons. A ring follows the mouse pointer to show the aim point. Pause, restart, exit (abandon), half time and full time dialogs show real crests, stats, scorers and cards. Continue adds the result to the table.
 9. **Season review** — final position, champions, prize money, objective verdict and top five. Starting the next season ages every player, develops young talent, resets season stats, generates new fixtures and a fresh board objective, and carries over your budget.
-10. **Save** — the career auto-saves to `localStorage` (key `gg-career-v1`). **Save and exit** returns to the title screen.
+10. **Licensing** — competitions, clubs, the searchable photo credit list, data notes and software notices.
+11. **Save** — the career auto-saves to `localStorage` (key `gg-career-v1`). **Save and exit** returns to the title screen.
 
-Every match you do not play in 3D is decided by a seeded simulation of team strength, form and home advantage, so other clubs' results stay consistent across reloads.
+Every match you do not play in 3D is decided by a seeded simulation of team strength, form and home advantage, so other clubs' results stay consistent across reloads. Saves from the old fictional 12-club league are ignored because those clubs no longer exist.
 
 ## Controls
 
@@ -82,8 +90,8 @@ Each new or restarted match starts in Broadcast. Windows narrower than 4:3 (port
 ## The 3D match
 
 - Full 11 v 11 football on a 105 m × 68 m pitch with a 4-4-2 shape: offside, throw-ins, corners, goal kicks, free kicks with walls, penalties, fouls, yellow cards, second yellows, red cards and goalkeeper behaviour.
-- Procedural players with generated faces, hair, skin tones, builds, boots and club kits (stripes, hoops, halves, sash); goalkeepers wear their own kit and gloves.
-- Twelve fictional grounds with mown pitches, goals and animated nets, LED boards, floodlights, stands with colour-coded crowds, banners, tifos and a live scoreboard.
+- Procedural players with generated faces, hair, skin tones, builds, boots and each club's real colours and kit pattern (solid, stripes, halves); goalkeepers wear a contrasting kit and gloves.
+- A home ground for each of the 34 clubs, built from its real stadium name, city and foundation year, with mown pitches, goals and animated nets, LED boards, floodlights, stands with colour-coded crowds, banners, tifos and a live scoreboard.
 - Effects: goal confetti, net ripple, camera shake, floodlight flash and crowd bounce; goals, cards and restarts appear as HUD banners, toasts and overlays.
 - Simulation-style pace: outfield players top out near 9.5 m/s with a short sprint burst, passes roll at 15–35 m/s and shots at 33–56 m/s (the pitch is 11.58 px per metre). Players need a first touch before their next action, AI carriers take a moment to decide, and goalkeepers hold the ball before distributing. The main speed values (running, keeper, burst, slide, pass, shot and gravity) live in `TUNE` in `js/config.js`; lower them to slow the match further.
 - Feel tuning: the same `TUNE` object holds `sprintRamp` (sprint build-up time), `windupMin` and `windupMax` (shot wind-up times), the first-touch score (`heavyTouch` threshold; `heavyPressure`, `heavyPace`, `heavyAwkward` and `heavyScrappy` weights; `heavyMinSpeed` gate), `pokeChance` and `pokeChanceSide` (sprint-touch pokes), and `magnus` and `spinDecay` (curl).
@@ -120,9 +128,15 @@ src/index.css               Tailwind v4 theme, semantic tokens and career surfac
 src/styles/match.css        in-match HUD, touch controls, banners and fx popups
 src/game/controller.ts      imperative bridge: engine + renderer + audio + input ↔ React
 src/components/ui/          shadcn/ui components (generated via the shadcn CLI)
-src/components/             CareerShell, ClubCrest, Shared, MatchHud, MatchDialogs, CareerDialogs
-src/pages/                  TitlePage, CreateCareerPage, HubPage, SquadPage, TransfersPage, FixturesPage, TablePage
-js/config.js                pitch geometry, 12 fictional clubs, styles, difficulty and tuning
+src/components/             CareerShell, ClubCrest, PlayerFace, LeagueLogo, Shared, MatchHud, MatchDialogs, CareerDialogs
+src/pages/                  TitlePage, CreateCareerPage, HubPage, SquadPage, TransfersPage, FixturesPage, TablePage, LicensingPage
+public/crests/              24 official club crest files (SVG/WebP, identification only)
+public/logos/               Premier League and Women's Super League logos (identification only)
+public/faces/               638 free player photos (WebP) and CREDITS.md
+js/clubs.js                 34 real clubs in two leagues: colours, kits, crest paths, grounds, strengths and styles
+js/squads.js                real 2026/27 squads: 34 clubs x 20 players with numbers, ages, nationalities and photo slugs
+js/credits.js               photo credits: author, licence and source URL for every photo
+js/config.js                pitch geometry, club re-exports, rules, difficulty and tuning
 js/career.js                career data: fixtures, table, squad, transfers, simulation, seasons, save/load
 js/engine.js                match state, rules, restarts, fouls, cards, ball physics and stats
 js/actions.js / js/ai.js    movement, shooting, passing, offside, tackles, team shape and goalkeepers
@@ -145,13 +159,13 @@ npm run build        # Vite production build into dist/
 ```
 
 - `tools/smoke.mjs` simulates AI matches and a user-bot match to full time and fails on runtime errors, `NaN` values, impossible stats or a stuck phase. It covers throw-ins, corners, goal kicks, goals, offside, penalties and cards.
-- `tools/career-smoke.mjs` checks league structure (12 clubs, 22 matchdays, 132 fixtures), away-team `userTeam: 1` matches, applying a user result, a full simulated season and rollover, transfers, squad swaps and engine roster sync.
+- `tools/career-smoke.mjs` checks the real data (34 clubs: 20 + 14, 680 squad players, 638 photo files and credits, crest and logo files), league structure (38 matchdays and 380 fixtures for the Premier League, 26 and 182 for the Women's Super League), away-team `userTeam: 1` matches, applying a user result, full simulated seasons and rollover in both leagues, transfers, squad swaps and engine roster sync.
 
 For console tinkering, the running page exposes `window.__goldenGoal` with `match`, `career`, `paused`, `screen`, `overlay`, `controller`, camera helpers and `playNext()` / `simNext()`.
 
 ## Tech notes
 
-- Three.js r188 with WebGL 2, ACES tone mapping, PCF soft shadows, fog, instanced crowd and terraces, and canvas-generated textures. No image, model or audio files are loaded; every 3D asset is drawn or generated in code.
+- Three.js r188 with WebGL 2, ACES tone mapping, PCF soft shadows, fog, instanced crowd and terraces, and canvas-generated textures. The 3D match loads no image, model or audio files; every 3D asset is drawn or generated in code. The 2D interface loads the bundled crest, logo and player photo files from `public/`.
 - The renderer maps engine pixels to metres on a 105 m × 68 m pitch and builds each player from shared primitives with merged hair, ears and nose; every player has a unique 512×256 face texture.
 - Fixed 1/60 s simulation step for the match; the career simulation uses a seeded LCG stored in the save, so results are deterministic.
 - On slow devices, render resolution steps from the device pixel ratio (capped at 2) to 1.5 and 1.0 and the shadow map drops from 2048 to 1024. The 3D attract backdrop pauses rendering while you are on career screens.

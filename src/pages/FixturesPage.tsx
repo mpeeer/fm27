@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ClubCrest } from '@/components/ClubCrest';
+import { LeagueLogo } from '@/components/LeagueLogo';
 import { PageHeader } from '@/components/Shared';
 import {
-  LEAGUE_NAME, TEAM_BY_ID, getWeekFixtures, getUserFixture, isUserHome, seasonLabel, stadiumName, teamName,
+  TEAM_BY_ID, getWeekFixtures, getUserFixture, isUserHome, leagueName, leagueOf, seasonLabel, stadiumName, teamName,
 } from '../../js/career.js';
 
 export function FixturesPage({ career }: { career: any }) {
@@ -24,9 +25,12 @@ export function FixturesPage({ career }: { career: any }) {
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Fixtures and results"
-        lead="Every matchday of the Golden Goal League season. Your club's fixtures are highlighted; all other results are simulated when you finish your match."
+        lead={`Every matchday of the ${leagueName(career)} season. Your club's fixtures are highlighted; all other results are simulated when you finish your match.`}
       >
-        <span className="chip chip-outline">{seasonLabel(career.season)} season</span>
+        <span className="chip chip-outline">
+          <LeagueLogo league={leagueOf(career)} className="h-4 w-auto max-w-[56px]" />
+          {seasonLabel(career.season)} season
+        </span>
         <span className="chip">Matchday {Math.min(career.week, career.totalWeeks)} of {career.totalWeeks}</span>
       </PageHeader>
 
@@ -149,7 +153,7 @@ export function FixturesPage({ career }: { career: any }) {
                 <span className="truncate">{stadiumName(f.homeId)}</span>
                 {isUser
                   ? <span className="shrink-0 font-semibold text-ink">{f.homeId === career.clubId ? 'Home' : 'Away'}</span>
-                  : <span className="shrink-0">{LEAGUE_NAME}</span>}
+                  : <span className="shrink-0">{leagueName(career)}</span>}
               </div>
             </article>
           );

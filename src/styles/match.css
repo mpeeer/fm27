@@ -242,10 +242,29 @@ body.mouse-aim.in-match #game { cursor: none; }
   background: var(--mh-club, #10241c);
   border-right: 1.5px solid #10241c;
 }
+.mh-face-wrap {
+  grid-area: face;
+  position: relative;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+}
 .mh-face {
   grid-area: face;
   width: 40px;
   height: 40px;
+  border-radius: 8px;
+  display: block;
+  background: #d8e0d4;
+  border: 1.5px solid rgba(16, 36, 28, 0.35);
+}
+.mh-face-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 16%;
   border-radius: 8px;
   display: block;
   background: #d8e0d4;
@@ -575,6 +594,7 @@ body.is-touch .mh-player {
   padding: 7px 10px 8px 13px;
 }
 body.is-touch .mh-face { width: 32px; height: 32px; }
+body.is-touch .mh-face-wrap { width: 32px; height: 32px; }
 body.is-touch .mh-power { bottom: 184px; width: min(160px, 36vw); }
 
 @media (max-height: 560px) and (orientation: landscape) {

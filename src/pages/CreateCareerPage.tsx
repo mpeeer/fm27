@@ -3,9 +3,10 @@ import { ArrowLeft, Check, Shield, Wallet } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { ClubCrest } from '@/components/ClubCrest';
+import { LeagueLogo } from '@/components/LeagueLogo';
 import { PageHeader, inkOn } from '@/components/Shared';
 import {
-  TEAMS, DIFFICULTY, HALF_OPTIONS, makeObjective, startingBudget, seasonLabel,
+  LEAGUES, LEAGUE_IDS, TEAMS, DIFFICULTY, HALF_OPTIONS, leagueTeams, makeObjective, startingBudget, seasonLabel,
 } from '../../js/career.js';
 
 export function CreateCareerPage({
@@ -15,15 +16,25 @@ export function CreateCareerPage({
   onBack: () => void;
   onCreate: (opts: { clubId: string; manager: string; difficulty: string; halfId: string }) => void;
 }) {
-  const [clubId, setClubId] = useState('harbour');
+  const [leagueId, setLeagueId] = useState('men');
+  const [clubId, setClubId] = useState('arsenal');
   const [manager, setManager] = useState('Alex Morgan');
   const [difficulty, setDifficulty] = useState('normal');
   const [halfId, setHalfId] = useState('normal');
   const [nameError, setNameError] = useState(false);
-  const team = TEAMS.find((t) => t.id === clubId) || TEAMS[0];
+  const clubs = leagueTeams(leagueId) as any[];
+  const league: any = (LEAGUES as any)[leagueId] || LEAGUES.men;
+  const team = clubs.find((t) => t.id === clubId) || clubs[0] || TEAMS[0];
   const objective = makeObjective(team.id);
   const diff = DIFFICULTY[difficulty] || DIFFICULTY.normal;
   const half = HALF_OPTIONS.find((h) => h.id === halfId) || HALF_OPTIONS[1];
+
+  const pickLeague = (id: string) => {
+    if (id === leagueId) return;
+    setLeagueId(id);
+    const next = leagueTeams(id) as any[];
+    if (!next.some((t) => t.id === clubId)) setClubId(next[0].id);
+  };
 
   const submit = () => {
     if (!manager.trim()) {
@@ -51,13 +62,47 @@ export function CreateCareerPage({
 
         <PageHeader
           title="Choose your club"
-          lead="Pick the club you will manage this season. Every club has its own colours, squad, rating and board objective."
+          lead="Pick a competition and the club you will manage this season. Every club brings its real 2026/27 squad, colours, crest, home ground and board objective."
         />
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <section aria-label="Choose a league" className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {LEAGUE_IDS.map((id: string) => {
+            const lg: any = (LEAGUES as any)[id];
+            const active = id === leagueId;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => pickLeague(id)}
+                aria-pressed={active}
+                className={cn(
+                  'panel flex items-center gap-3 rounded-[14px] px-3.5 py-3 text-left transition-all duration-150',
+                  active
+                    ? 'panel-press -translate-y-0.5'
+                    : 'hover:-translate-y-0.5 hover:shadow-[5px_5px_0_color-mix(in_oklab,var(--ink)_12%,transparent)]',
+                )}
+              >
+                <span className="flex h-[52px] w-[88px] shrink-0 items-center justify-center rounded-[10px] border-[1.5px] border-ink/20 bg-paper-2 px-2.5 py-1.5">
+                  <LeagueLogo league={lg} className="max-h-full w-auto max-w-full" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="display block truncate text-[1.35rem] leading-none">{lg.name}</span>
+                  <span className="mt-1 block truncate text-[0.76rem] text-ink-soft">{lg.clubs} clubs · {lg.tagline}</span>
+                </span>
+                {active ? (
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-ink text-paper-2">
+                    <Check className="size-3.5" />
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </section>
+
+        <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
           <section aria-label="Club list" className="grid content-start gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
-            {TEAMS.map((t) => {
-              const selected = t.id === clubId;
+            {clubs.map((t) => {
+              const selected = t.id === team.id;
               const obj = makeObjective(t.id);
               return (
                 <button
@@ -79,7 +124,7 @@ export function CreateCareerPage({
                     <ClubCrest team={t} size="lg" />
                     <span className="text-right leading-none">
                       <span className="block text-[0.68rem] font-semibold">Club rating</span>
-                      <span className="num mt-1 block text-[1.7rem]">{t.rating.toFixed(1)}</span>
+                      <span className="num mt-1 block text-[1.7rem]">{Math.round(t.rating * 20)}</span>
                     </span>
                   </span>
                   <span className="flex flex-1 flex-col p-3.5">
@@ -91,7 +136,8 @@ export function CreateCareerPage({
                         </span>
                       ) : null}
                     </span>
-                    <span className="mt-1 text-[0.8rem] text-ink-soft">{t.city}</span>
+                    <span className="mt-1 truncate text-[0.8rem] text-ink-soft">{t.nickname} · {t.city}</span>
+                    <span className="mt-1 truncate text-[0.76rem] text-ink-faint">{t.stadium}, est. {t.founded}</span>
                     <span className="mt-3 flex items-center justify-between gap-2 border-t border-ink/12 pt-2.5 text-[0.78rem] text-ink-soft">
                       <span className="inline-flex min-w-0 items-center gap-1.5">
                         <Shield className="size-3.5 shrink-0" />
@@ -116,6 +162,24 @@ export function CreateCareerPage({
                   <div className="display truncate text-[1.5rem] leading-none">{team.name}</div>
                 </div>
               </div>
+
+              <div className="mt-3 flex items-center gap-2 border-b border-ink/12 pb-3 text-[0.8rem] text-ink-soft">
+                <LeagueLogo league={league} className="h-5 w-auto max-w-[72px]" />
+                <span className="truncate">{league.name}</span>
+              </div>
+
+              <p className="mt-3 text-[0.84rem] leading-relaxed text-ink-soft">{team.bio}</p>
+
+              <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-[0.8rem]">
+                <div className="min-w-0">
+                  <dt className="label">Stadium</dt>
+                  <dd className="mt-0.5 truncate font-semibold">{team.stadium}</dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="label">Founded</dt>
+                  <dd className="mt-0.5 truncate font-semibold">{team.founded}</dd>
+                </div>
+              </dl>
 
               <div className="mt-4 flex flex-col gap-4">
                 <div>
@@ -179,6 +243,14 @@ export function CreateCareerPage({
 
               <dl className="mt-4 flex flex-col gap-1.5 border-t border-ink/12 pt-4 text-[0.86rem]">
                 <div className="flex items-center justify-between gap-3">
+                  <dt className="text-ink-soft">League</dt>
+                  <dd className="font-semibold">{league.name}, {clubs.length} clubs</dd>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-ink-soft">Season length</dt>
+                  <dd className="font-semibold">{(clubs.length - 1) * 2} matchdays</dd>
+                </div>
+                <div className="flex items-center justify-between gap-3">
                   <dt className="text-ink-soft">Board objective</dt>
                   <dd className="font-semibold">{objective.label}</dd>
                 </div>
@@ -197,8 +269,9 @@ export function CreateCareerPage({
             </div>
 
             <p className="mt-4 text-[0.76rem] leading-relaxed text-ink-faint">
-              All 12 clubs, squads, kits, crests and stadiums are fictional and original. Real leagues, clubs and
-              player likenesses need official licences, so they are not part of this game.
+              No official licences are held. Club names, nicknames, grounds, crests and 2026/27 squad lists are shown
+              for identification only. Player photos are free Wikimedia Commons images; credits and licence notes are
+              on the Licensing tab in your career. Ratings, budgets and objectives are game estimates.
             </p>
           </aside>
         </div>

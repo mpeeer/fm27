@@ -80,10 +80,10 @@ function runAiMatch(home, away, difficulty, halfLength) {
 let totalGoals = 0, totalShots = 0, totalSaves = 0, totalPasses = 0, totalCompleted = 0;
 let totalFouls = 0, totalCorners = 0, totalOffsides = 0, totalCards = 0, totalThrows = 0;
 const pairs = [
-  ['harbour', 'camden', 'normal'],
-  ['kingsport', 'estrella', 'hard'],
-  ['vale', 'olympia', 'easy'],
-  ['camden', 'harbour', 'normal'],
+  ['arsenal', 'chelsea', 'normal'],
+  ['man-city', 'liverpool', 'hard'],
+  ['coventry', 'sunderland', 'easy'],
+  ['chelsea', 'arsenal', 'normal'],
 ];
 for (const [h, a, d] of pairs) {
   const { s, types, steps } = runAiMatch(h, a, d, 270);
@@ -111,7 +111,7 @@ assert(G.depth > 0 && P.x1 > P.x0, 'pitch config looks sane');
 
 // User-controlled match driven by a simple bot.
 {
-  const s = createMatch({ homeTeamId: 'harbour', awayTeamId: 'camden', difficulty: 'normal', halfLength: 90, autoUser: false });
+  const s = createMatch({ homeTeamId: 'arsenal', awayTeamId: 'chelsea', difficulty: 'normal', halfLength: 90, autoUser: false });
   const types = {};
   let fuel = 0, stalled = 0, stallPhase = s.phase;
   const rng = (() => { let x = 1234567; return () => ((x = (x * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff); })();
@@ -150,13 +150,13 @@ assert(G.depth > 0 && P.x1 > P.x0, 'pitch config looks sane');
   assert(s.phase === 'full', 'user match reaches full time');
   checkPlayers(s, 'user-match', 'end');
   checkMatchStats(s, 'user-match');
-  console.log(`USER MATCH harbour ${s.score[0]}-${s.score[1]} camden | shots ${s.stats[0].shots}/${s.stats[1].shots} fouls ${s.stats[0].fouls}/${s.stats[1].fouls} restarts ${JSON.stringify(Object.fromEntries(Object.entries(types).filter(([k]) => k.startsWith('restart'))))} | phase ${s.phase}`);
+  console.log(`USER MATCH arsenal ${s.score[0]}-${s.score[1]} chelsea | shots ${s.stats[0].shots}/${s.stats[1].shots} fouls ${s.stats[0].fouls}/${s.stats[1].fouls} restarts ${JSON.stringify(Object.fromEntries(Object.entries(types).filter(([k]) => k.startsWith('restart'))))} | phase ${s.phase}`);
 }
 
 /* ---------- Rule checks on controlled scenarios ---------- */
 
 function freshPlay(autoUser = true) {
-  const s = createMatch({ homeTeamId: 'harbour', awayTeamId: 'camden', difficulty: 'normal', halfLength: 60, autoUser });
+  const s = createMatch({ homeTeamId: 'arsenal', awayTeamId: 'chelsea', difficulty: 'normal', halfLength: 60, autoUser });
   s.phase = 'play';
   s.phaseTimer = 0;
   s.secondsLeft = 60;
@@ -298,7 +298,7 @@ function freshPlay(autoUser = true) {
   const trials = 20;
   let goals = 0, onTarget = 0;
   for (let t = 0; t < trials; t++) {
-    const s = createMatch({ homeTeamId: 'harbour', awayTeamId: 'camden', difficulty: 'normal', halfLength: 60, autoUser: true });
+    const s = createMatch({ homeTeamId: 'arsenal', awayTeamId: 'chelsea', difficulty: 'normal', halfLength: 60, autoUser: true });
     startPenalty(s, 0, penaltySpotX(0));
     for (let k = 0; k < 150 && s.phase === 'penalty'; k++) stepMatch(s, null, STEP);
     onTarget += s.stats[0].onTarget;
@@ -479,7 +479,7 @@ function blankInput(over = {}) {
 // defender in a jockey stance; Q switches to another defender, the old defender
 // leaves the stance, and the pick holds for a moment before auto-switch returns.
 {
-  const s = createMatch({ homeTeamId: 'harbour', awayTeamId: 'camden', difficulty: 'normal', halfLength: 60, autoUser: false });
+  const s = createMatch({ homeTeamId: 'arsenal', awayTeamId: 'chelsea', difficulty: 'normal', halfLength: 60, autoUser: false });
   s.phase = 'play'; s.secondsLeft = 60; s.restart = null; s.penalty = null; s.events.length = 0;
   for (const p of s.players) { p.kickLock = 10; p.x = P.x0 + 80 + (p.id % 5) * 20; p.y = P.y0 + 80 + (p.id % 7) * 24; p.vx = 0; p.vy = 0; p.state = 'idle'; }
   const carrier = s.players.find((p) => p.team === 1 && p.role === 'LST');
@@ -507,7 +507,7 @@ function blankInput(over = {}) {
 
 // A sent-off user player is replaced by a team-mate, not an opponent (userTeam 1).
 {
-  const s = createMatch({ homeTeamId: 'harbour', awayTeamId: 'camden', difficulty: 'normal', halfLength: 60, autoUser: false, userTeam: 1 });
+  const s = createMatch({ homeTeamId: 'arsenal', awayTeamId: 'chelsea', difficulty: 'normal', halfLength: 60, autoUser: false, userTeam: 1 });
   s.phase = 'play'; s.secondsLeft = 60; s.restart = null; s.penalty = null; s.events.length = 0;
   for (const p of s.players) { p.kickLock = 10; p.x = P.x0 + 80 + (p.id % 5) * 12; p.y = P.y0 + 100 + (p.id % 6) * 30; p.vx = 0; p.vy = 0; p.state = 'idle'; }
   const victim = s.players.find((p) => p.team === 0 && p.role === 'LST');

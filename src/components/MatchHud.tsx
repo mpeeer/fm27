@@ -131,7 +131,18 @@ export function MatchHud({
 
       {user ? (
         <div className="mh-player" style={{ '--mh-club': clubColor } as React.CSSProperties}>
-          <canvas ref={faceRef} id="pc-face" className="mh-face" width={96} height={96} aria-hidden="true" />
+          <span className="mh-face-wrap">
+            <canvas ref={faceRef} id="pc-face" className="mh-face" width={96} height={96} aria-hidden="true" />
+            {user.photo ? (
+              <img
+                src={user.photo}
+                alt=""
+                aria-hidden="true"
+                className="mh-face-img"
+                onError={(e) => { e.currentTarget.style.display = 'none'; }}
+              />
+            ) : null}
+          </span>
           <span className="mh-num">{user.number}</span>
           <div className="mh-info">
             <strong>{user.name}</strong>

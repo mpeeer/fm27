@@ -1,10 +1,41 @@
-/* Golden Goal — fictional career mode: league, fixtures, squads, transfers and seasons.
+/* Golden Goal 27 — career mode: leagues, fixtures, squads, transfers and seasons.
    No DOM and no timers, so it can run in the browser and in the Node smoke tests. */
-import { TEAMS, TEAM_BY_ID, ROLES, ROLE_GROUP, NUMBERS, DIFFICULTY, HALF_OPTIONS } from './config.js';
+import { TEAMS, TEAM_BY_ID, LEAGUES, LEAGUE_IDS, leagueTeams, ROLES, ROLE_GROUP, DIFFICULTY, HALF_OPTIONS } from './config.js';
+import { REAL_SQUADS, SQUAD_SLOT_ORDER } from './squads.js';
+import { faceFor } from './credits.js';
 
-export const LEAGUE_NAME = 'Golden Goal League';
 export const SAVE_KEY = 'gg-career-v1';
 export const CAREER_VERSION = 1;
+export const SQUAD_CAP = 24;
+export const SQUAD_MIN = 12;
+
+/** Competition record of a career (name, logo, tagline, club count). */
+export function leagueOf(career) {
+  return LEAGUES[career && career.leagueId] || LEAGUES.men;
+}
+/** Competition name of a career ('Premier League' or "Women's Super League"). */
+export function leagueName(career) {
+  return leagueOf(career).name;
+}
+export function leagueTeamIds(leagueId) {
+  return leagueTeams(LEAGUES[leagueId] ? leagueId : 'men').map((t) => t.id);
+}
+
+/** One-line scouting note built from the club's style values. */
+export function teamNote(teamId) {
+  const t = TEAM_BY_ID[teamId];
+  if (!t) return 'Balanced football';
+  const s = t.style || {};
+  const bits = [];
+  if (s.press >= 0.6) bits.push('presses high');
+  else if (s.press <= 0.45) bits.push('defends deep');
+  if (s.direct >= 0.53) bits.push('goes direct');
+  else if (s.direct <= 0.4) bits.push('builds patiently');
+  if (bits.length < 2 && s.tempo >= 0.56) bits.push('moves the ball quickly');
+  if (!bits.length) bits.push('balanced football');
+  const text = bits.slice(0, 2).join(', ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
 export const ROLE_LABEL = {
   GK: 'Goalkeeper', LB: 'Left back', LCB: 'Centre back', RCB: 'Centre back', RB: 'Right back',
@@ -13,20 +44,6 @@ export const ROLE_LABEL = {
 };
 export const POS_LABEL = { GK: 'Goalkeeper', DEF: 'Defender', MID: 'Midfielder', FWD: 'Forward' };
 export const POS_ORDER = ['GK', 'DEF', 'MID', 'FWD'];
-export const TEAM_NOTES = {
-  harbour: 'Patient build-up, crisp passing',
-  camden: 'Presses high, hits on the break',
-  vale: 'Hard-running underdogs',
-  kingsport: 'Fast breaks, lethal finisher',
-  rivermouth: 'Cool heads, clever angles',
-  northgate: 'Organised and stubborn',
-  estrella: 'Technical flair, quick triangles',
-  olympia: 'Direct, physical and dangerous',
-  stonebridge: 'Compact block, sharp on the counter',
-  larkfield: 'Busy midfield, quick combinations',
-  westmoor: 'Patient possession, high line',
-  redcliffe: 'Direct wing play, strong at set pieces',
-};
 
 const FIRST = [
   'Theo', 'Marcus', 'Luca', 'Jonas', 'Kieran', 'Amadou', 'Riku', 'Sergio', 'Dylan', 'Felix',
@@ -92,13 +109,7 @@ export const formatValue = (m) => {
 };
 export const teamName = (id) => (TEAM_BY_ID[id] ? TEAM_BY_ID[id].name : 'Unknown');
 export const teamShort = (id) => (TEAM_BY_ID[id] ? TEAM_BY_ID[id].short : '—');
-const GROUND_NAMES = {
-  harbour: 'Harbour Park', camden: 'Camden Lane', vale: 'Vale Meadow', kingsport: 'Kingsport Arena',
-  rivermouth: 'Riverside Stadium', northgate: 'Northgate Park', estrella: 'Estadio Estrella',
-  olympia: 'Olympia Stadium', stonebridge: 'Stonebridge Park', larkfield: 'Larkfield Stadium',
-  westmoor: 'Westmoor Lane', redcliffe: 'Redcliffe Park',
-};
-export const stadiumName = (id) => GROUND_NAMES[id] || `${teamName(id)} Stadium`;
+export const stadiumName = (id) => (TEAM_BY_ID[id] && TEAM_BY_ID[id].stadium) || `${teamName(id)} Stadium`;
 
 /* ------------------------------------------------------------------ */
 /* Players                                                             */
@@ -117,13 +128,14 @@ function wageFor(rating) {
   return Math.round(Math.pow(Math.max(45, rating) - 40, 2) / 55);
 }
 
-function makePlayer(career, team, { name, age, rating, potential, slot, pos, starter, number }) {
+function makePlayer(career, team, { name, age, rating, potential, slot, pos, starter, number, nationality = null, face = null }) {
   const overall = clamp(Math.round(rating), 52, 94);
   const pot = clamp(Math.round(potential), overall, 96);
   const id = `p${career.nextPlayerId++}`;
   return {
     id, name, teamId: team.id, slot: slot || null, pos: slot ? ROLE_GROUP[slot] : pos,
     starter: !!starter, number,
+    nationality: nationality || null, face: face || null,
     age, rating: overall, potential: pot,
     value: valueFor(overall, pot, age), wage: wageFor(overall),
     form: 3, morale: 72,
@@ -131,49 +143,37 @@ function makePlayer(career, team, { name, age, rating, potential, slot, pos, sta
   };
 }
 
-function uniqueName(rng, clubSeed, used) {
-  for (let tries = 0; tries < 40; tries++) {
-    const name = `${FIRST[Math.floor(rng() * FIRST.length)]} ${LAST[Math.floor(rng() * LAST.length)]}`;
-    if (!used.has(name)) {
-      used.add(name);
-      return name;
-    }
-  }
-  const fallback = `${FIRST[hashStr(clubSeed) % FIRST.length]} ${LAST[(hashStr(clubSeed + String(tries)) + tries) % LAST.length]}`;
-  used.add(fallback);
-  return fallback;
+/* Real squad list index -> 4-4-2 match role. The other nine players start on the bench. */
+const STARTER_SLOTS = { 0: 'GK', 7: 'LB', 4: 'LCB', 5: 'RCB', 2: 'RB', 17: 'LM', 9: 'LCM', 11: 'RCM', 16: 'RM', 18: 'LST', 14: 'RST' };
+const SLOT_GROUP = { GK: 'GK', RB: 'DEF', CB: 'DEF', LB: 'DEF', DM: 'MID', CM: 'MID', AM: 'MID', RW: 'MID', LW: 'MID', ST: 'FWD' };
+
+function starterRating(strength, orderInGroup, starter, age, pos) {
+  const depth = orderInGroup === 0 ? 1 : orderInGroup === 1 ? -1 : -3;
+  const groupAdj = pos === 'FWD' ? 1 : pos === 'GK' ? -1 : 0;
+  const ageAdj = age <= 20 ? -4 : age <= 22 ? -2 : age >= 31 ? -1 : 0;
+  return clamp(Math.round(strength + (starter ? 0 : -3) + depth + groupAdj + ageAdj), 52, 94);
 }
 
+/** Build every club's squad for the career's league from the real 2026/27 squad lists. */
 function buildInitialPlayers(career) {
   const players = [];
-  TEAMS.forEach((team) => {
-    const baseRng = mulberry32(hashStr(`${team.id}|squad|${career.seedKey}`));
-    const used = new Set();
-    const base = team.rating * 20;
-    ROLES.forEach((role, i) => {
-      const name = team.roster[i] || `Player ${i + 1}`;
-      used.add(name);
-      const age = 19 + Math.floor(baseRng() * 16);
-      const roleBonus = role === 'GK' ? -1 : ROLE_GROUP[role] === 'FWD' ? 2 : ROLE_GROUP[role] === 'MID' ? 1 : 0;
-      const youngPenalty = age <= 20 ? -2 : 0;
-      const rating = base + roleBonus + youngPenalty + Math.floor(baseRng() * 9) - 4;
-      const potential = age <= 21 ? rating + 6 + Math.floor(baseRng() * 7) : age <= 24 ? rating + 3 + Math.floor(baseRng() * 6) : rating + Math.floor(baseRng() * 5);
+  for (const team of leagueTeams(career.leagueId)) {
+    const seeds = REAL_SQUADS[team.id];
+    if (!seeds) continue;
+    seeds.forEach((seed, i) => {
+      const posCode = SQUAD_SLOT_ORDER[i] || 'CM';
+      const order = seeds.slice(0, i).filter((_, j) => SQUAD_SLOT_ORDER[j] === posCode).length;
+      const slot = STARTER_SLOTS[i] || null;
+      const pos = slot ? ROLE_GROUP[slot] : SLOT_GROUP[posCode];
+      const rating = starterRating(team.strength, order, !!slot, seed.age, pos);
+      const h = hashStr(`${team.id}|${seed.name}`) % 5;
+      const potential = seed.age <= 21 ? rating + 6 + h : seed.age <= 24 ? rating + 3 + (h % 4) : seed.age >= 31 ? rating : rating + (h % 4);
       players.push(makePlayer(career, team, {
-        name, age, rating, potential, slot: role, starter: true, number: NUMBERS[role],
+        name: seed.name, age: seed.age, rating, potential, slot, pos, starter: !!slot, number: seed.number,
+        nationality: seed.nationality, face: seed.face || (faceFor(seed.name) ? faceFor(seed.name).file.replace(/\.webp$/i, '') : null),
       }));
     });
-    const benchPos = ['GK', 'DEF', 'MID', 'MID', 'FWD'];
-    const benchNums = [12, 14, 15, 16, 17];
-    benchPos.forEach((pos, i) => {
-      const name = uniqueName(baseRng, `${team.id}|${i}`, used);
-      const age = 17 + Math.floor(baseRng() * 17);
-      const rating = base - 4 + Math.floor(baseRng() * 8) - 3 - (pos === 'GK' ? 1 : 0);
-      const potential = age <= 21 ? rating + 7 + Math.floor(baseRng() * 8) : age <= 25 ? rating + 3 + Math.floor(baseRng() * 6) : rating + Math.floor(baseRng() * 4);
-      players.push(makePlayer(career, team, {
-        name, age, rating, potential, slot: null, pos, starter: false, number: benchNums[i],
-      }));
-    });
-  });
+  }
   return players;
 }
 
@@ -223,8 +223,8 @@ function ensureStarters(career, teamId, fillSlot = null) {
 /* Fixtures & table                                                    */
 /* ------------------------------------------------------------------ */
 
-function makeFixtures(seed) {
-  const ids = TEAMS.map((t) => t.id);
+function makeFixtures(seed, teamIds = leagueTeamIds('men')) {
+  const ids = [...teamIds];
   const rng = mulberry32(seed);
   for (let i = ids.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
@@ -250,7 +250,7 @@ function makeFixtures(seed) {
 
 export function computeTable(career) {
   const rows = new Map();
-  for (const t of TEAMS) {
+  for (const t of leagueTeams(career.leagueId)) {
     rows.set(t.id, { teamId: t.id, played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, gd: 0, pts: 0, form: [] });
   }
   const playedFixtures = career.fixtures
@@ -288,8 +288,9 @@ export function fixtureOpponent(career, fixture) {
   return fixture.homeId === career.clubId ? fixture.awayId : fixture.homeId;
 }
 export function getUserPosition(career) {
-  const row = computeTable(career).find((r) => r.teamId === career.clubId);
-  return row ? row.position : 12;
+  const table = computeTable(career);
+  const row = table.find((r) => r.teamId === career.clubId);
+  return row ? row.position : table.length;
 }
 export function getWeekFixtures(career, week) {
   return career.fixtures.filter((f) => f.week === week);
@@ -326,13 +327,15 @@ export function wageBill(career, teamId = career.clubId) {
   return getSquad(career, teamId).reduce((sum, p) => sum + p.wage, 0);
 }
 export function clubRank(teamId) {
-  const sorted = [...TEAMS].sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name));
-  return sorted.findIndex((t) => t.id === teamId) + 1;
+  const team = TEAM_BY_ID[teamId];
+  const pool = team ? leagueTeams(team.league) : TEAMS;
+  const sorted = [...pool].sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name));
+  return Math.max(0, sorted.findIndex((t) => t.id === teamId)) + 1;
 }
 
 /** Copy each club's starting XI names into the match engine config so the 3D match uses them. */
 export function syncEngineRosters(career) {
-  for (const team of TEAMS) {
+  for (const team of leagueTeams(career.leagueId)) {
     const starters = getStarters(career, team.id);
     if (starters.length === 11) team.roster = starters.map((p) => p.name);
   }
@@ -348,23 +351,30 @@ function pushNews(career, kind, text) {
 }
 
 export function startingBudget(rating) {
-  return rating >= 4.5 ? 32 : rating >= 4 ? 22 : 14;
+  return rating >= 4.3 ? 45 : rating >= 4.0 ? 30 : rating >= 3.8 ? 20 : 12;
 }
 
 export function makeObjective(teamId) {
+  const team = TEAM_BY_ID[teamId];
+  const n = team ? leagueTeams(team.league).length : 20;
   const rank = clubRank(teamId);
+  const share = rank / n;
   if (rank <= 2) return { id: 'title', label: 'Win the league', targetPos: 1, blurb: 'The board expects the title.' };
-  if (rank <= 5) return { id: 'top4', label: 'Finish in the top 4', targetPos: 4, blurb: 'Qualify for the continental places.' };
-  if (rank <= 9) return { id: 'top6', label: 'Finish in the top half', targetPos: 6, blurb: 'Stay in the upper half of the table.' };
-  return { id: 'top8', label: 'Finish in the top 8', targetPos: 8, blurb: 'Keep clear of the bottom four.' };
+  if (share <= 0.32) return { id: 'top4', label: 'Finish in the top 4', targetPos: 4, blurb: 'Qualify for the continental places.' };
+  if (share <= 0.56) return { id: 'tophalf', label: 'Finish in the top half', targetPos: Math.ceil(n / 2), blurb: 'Stay in the upper half of the table.' };
+  if (share <= 0.8) return { id: 'top10', label: 'Finish in the top 10', targetPos: Math.min(10, n - 4), blurb: 'Push for a place in the top ten.' };
+  const target = Math.max(5, n - 3);
+  return { id: 'safe', label: `Finish in the top ${target}`, targetPos: target, blurb: 'Keep clear of the bottom three.' };
 }
 
 /* ------------------------------------------------------------------ */
 /* Creation, save & load                                               */
 /* ------------------------------------------------------------------ */
 
-export function createCareer({ clubId = 'harbour', manager = 'Alex Morgan', difficulty = 'normal', halfId = 'normal', seed = null } = {}) {
+export function createCareer({ clubId = 'arsenal', manager = 'Alex Morgan', difficulty = 'normal', halfId = 'normal', seed = null } = {}) {
   const team = TEAM_BY_ID[clubId] || TEAMS[0];
+  const leagueId = team.league;
+  const n = leagueTeams(leagueId).length;
   const diff = DIFFICULTY[difficulty] ? difficulty : 'normal';
   const half = HALF_OPTIONS.find((h) => h.id === halfId) || HALF_OPTIONS[1];
   const name = String(manager || '').trim().slice(0, 28) || 'Alex Morgan';
@@ -373,6 +383,7 @@ export function createCareer({ clubId = 'harbour', manager = 'Alex Morgan', diff
     version: CAREER_VERSION,
     manager: name,
     clubId: team.id,
+    leagueId,
     difficulty: diff,
     halfId: half.id,
     season: 1,
@@ -382,10 +393,10 @@ export function createCareer({ clubId = 'harbour', manager = 'Alex Morgan', diff
     nextPlayerId: 1,
     nextNewsId: 1,
     budget: startingBudget(team.rating),
-    confidence: clamp(62 + (13 - clubRank(team.id)) * 2, 56, 86),
+    confidence: clamp(62 + (Math.round(n / 2) + 1 - clubRank(team.id)) * 2, 54, 90),
     objective: makeObjective(team.id),
     week: 1,
-    totalWeeks: 22,
+    totalWeeks: (n - 1) * 2,
     seasonOver: false,
     reviewPending: false,
     review: null,
@@ -395,9 +406,9 @@ export function createCareer({ clubId = 'harbour', manager = 'Alex Morgan', diff
     history: [],
   };
   career.players = buildInitialPlayers(career);
-  career.fixtures = makeFixtures(hashStr(`${team.id}|fixtures|${seedKey}`));
+  career.fixtures = makeFixtures(hashStr(`${team.id}|fixtures|${seedKey}`), leagueTeamIds(leagueId));
   pushNews(career, 'board', `${team.name} appoint ${name} as manager. Objective: ${career.objective.label.toLowerCase()}.`);
-  pushNews(career, 'season', `${seasonLabel(1)} ${LEAGUE_NAME} fixtures are out. Matchday 1 is next.`);
+  pushNews(career, 'season', `${seasonLabel(1)} ${LEAGUES[leagueId].name} fixtures are out. Matchday 1 is next.`);
   syncEngineRosters(career);
   return career;
 }
@@ -414,9 +425,17 @@ export function loadCareer() {
     if (!raw) return null;
     const career = JSON.parse(raw);
     if (!career || career.version !== CAREER_VERSION) return null;
-    if (!TEAM_BY_ID[career.clubId] || !Array.isArray(career.fixtures) || !Array.isArray(career.players)) return null;
+    const club = TEAM_BY_ID[career.clubId];
+    if (!club || !Array.isArray(career.fixtures) || !Array.isArray(career.players)) return null;
+    if (!LEAGUES[career.leagueId] || career.leagueId !== club.league) career.leagueId = club.league;
+    const totalWeeks = (leagueTeams(career.leagueId).length - 1) * 2;
+    if (!Number.isFinite(career.totalWeeks) || career.totalWeeks !== totalWeeks) career.totalWeeks = totalWeeks;
     if (!Array.isArray(career.news)) career.news = [];
     if (!Array.isArray(career.history)) career.history = [];
+    for (const p of career.players) {
+      if (p.nationality === undefined) p.nationality = null;
+      if (p.face === undefined) p.face = faceFor(p.name) ? faceFor(p.name).file.replace(/\.webp$/i, '') : null;
+    }
     syncEngineRosters(career);
     return career;
   } catch (err) {
@@ -549,8 +568,8 @@ function finishSeason(career) {
   const table = computeTable(career);
   const userRow = table.find((r) => r.teamId === career.clubId);
   const championId = table[0].teamId;
-  const userPos = userRow ? userRow.position : 12;
-  const prizeTable = [6.0, 4.5, 3.5, 2.8, 2.2, 1.8, 1.5, 1.3, 1.1, 0.9, 0.7, 0.5];
+  const userPos = userRow ? userRow.position : table.length;
+  const prizeTable = [8.0, 6.0, 4.6, 3.8, 3.2, 2.8, 2.5, 2.2, 2.0, 1.8, 1.6, 1.5, 1.3, 1.2, 1.1, 1.0, 0.9, 0.8, 0.7, 0.6];
   const prize = prizeTable[userPos - 1] || 0.5;
   const objectiveMet = userPos <= career.objective.targetPos;
   career.budget = round1(career.budget + prize);
@@ -570,6 +589,7 @@ function finishSeason(career) {
   career.history.push({
     season: career.season,
     clubId: career.clubId,
+    leagueId: career.leagueId,
     position: userPos,
     points: userRow ? userRow.pts : 0,
     championId,
@@ -666,7 +686,7 @@ export function buyPlayer(career, playerId) {
   const player = getPlayer(career, playerId);
   if (!player) throw new Error('Player not found.');
   if (player.teamId === career.clubId) throw new Error('This player is already in your squad.');
-  if (getSquad(career, career.clubId).length >= 22) throw new Error('Your squad is full (22 players). Sell a player first.');
+  if (getSquad(career, career.clubId).length >= SQUAD_CAP) throw new Error(`Your squad is full (${SQUAD_CAP} players). Sell a player first.`);
   const fee = round1(player.value);
   if (fee > career.budget + 1e-9) throw new Error(`Not enough budget. You need ${formatValue(fee)}.`);
   const sellerId = player.teamId;
@@ -692,7 +712,7 @@ export function sellPlayer(career, playerId) {
   const player = getPlayer(career, playerId);
   if (!player) throw new Error('Player not found.');
   if (player.teamId !== career.clubId) throw new Error('You can only sell players from your own squad.');
-  if (getSquad(career, career.clubId).length <= 12) throw new Error('Your squad needs at least 12 players.');
+  if (getSquad(career, career.clubId).length <= SQUAD_MIN) throw new Error(`Your squad needs at least ${SQUAD_MIN} players.`);
   const fee = sellValue(player);
   const wasStarter = player.starter;
   const wasSlot = player.slot;
@@ -752,7 +772,7 @@ export function startNextSeason(career) {
     p.stats = { apps: 0, goals: 0, assists: 0, cleanSheets: 0, yellows: 0, reds: 0 };
   }
   career.objective = makeObjective(career.clubId);
-  career.fixtures = makeFixtures(hashStr(`${career.clubId}|fixtures|${career.seedKey}|s${career.season}`));
+  career.fixtures = makeFixtures(hashStr(`${career.clubId}|fixtures|${career.seedKey}|s${career.season}`), leagueTeamIds(career.leagueId));
   pushNews(career, 'season', `${seasonLabel(career.season)} starts. New objective: ${career.objective.label.toLowerCase()}.`);
   syncEngineRosters(career);
   saveCareer(career);
@@ -778,4 +798,4 @@ export function careerSummary(career) {
   };
 }
 
-export { DIFFICULTY, HALF_OPTIONS, TEAMS, TEAM_BY_ID, ROLES, ROLE_GROUP };
+export { DIFFICULTY, HALF_OPTIONS, TEAMS, TEAM_BY_ID, LEAGUES, LEAGUE_IDS, leagueTeams, ROLES, ROLE_GROUP };

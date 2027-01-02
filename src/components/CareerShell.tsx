@@ -7,7 +7,7 @@ import {
   TEAM_BY_ID, formatMoney, seasonLabel, getUserFixture,
 } from '../../js/career.js';
 
-export type CareerPage = 'hub' | 'squad' | 'transfers' | 'fixtures' | 'table';
+export type CareerPage = 'hub' | 'squad' | 'transfers' | 'fixtures' | 'table' | 'licensing';
 
 const NAV: { id: CareerPage; label: string }[] = [
   { id: 'hub', label: 'Hub' },
@@ -15,6 +15,7 @@ const NAV: { id: CareerPage; label: string }[] = [
   { id: 'transfers', label: 'Transfers' },
   { id: 'fixtures', label: 'Fixtures' },
   { id: 'table', label: 'Table' },
+  { id: 'licensing', label: 'Licensing' },
 ];
 
 export function CareerShell({

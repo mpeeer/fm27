@@ -1,9 +1,11 @@
 import { Star } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ClubCrest } from '@/components/ClubCrest';
+import { LeagueLogo } from '@/components/LeagueLogo';
+import { PlayerFace } from '@/components/PlayerFace';
 import { FormChips, PageHeader, ordinal, ptsLabel } from '@/components/Shared';
 import {
-  LEAGUE_NAME, TEAM_BY_ID, computeTable, formatValue, seasonLabel, teamShort,
+  TEAM_BY_ID, computeTable, formatValue, leagueName, leagueOf, seasonLabel, teamShort,
 } from '../../js/career.js';
 
 export function TablePage({ career }: { career: any }) {
@@ -40,11 +42,14 @@ export function TablePage({ career }: { career: any }) {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <section className="panel overflow-hidden" aria-label="League table">
           <div className="flex items-end justify-between gap-3 px-4 pb-3 pt-4 sm:px-5 sm:pt-5">
-            <div>
-              <h2 className="display text-[1.65rem]">{LEAGUE_NAME}</h2>
-              <p className="label mt-0.5">{seasonLabel(career.season)} season, {tableCaption}</p>
+            <div className="flex min-w-0 items-center gap-3">
+              <LeagueLogo league={leagueOf(career)} className="h-8 w-auto max-w-[88px]" />
+              <div className="min-w-0">
+                <h2 className="display truncate text-[1.65rem]">{leagueName(career)}</h2>
+                <p className="label mt-0.5">{seasonLabel(career.season)} season, {tableCaption}</p>
+              </div>
             </div>
-            <span className="chip chip-outline hidden sm:inline-flex">Top 4: continental places</span>
+            <span className="chip chip-outline hidden shrink-0 sm:inline-flex">{table.length} clubs</span>
           </div>
 
           <div className="scroll-thin overflow-x-auto border-t-[1.5px] border-ink px-1.5 pb-1.5 sm:px-2.5">
@@ -113,7 +118,7 @@ export function TablePage({ career }: { career: any }) {
                   return (
                     <li key={p.id} className="flex items-center gap-2.5 border-b border-ink/10 py-2.5 last:border-b-0">
                       <span className="num w-4 shrink-0 text-right text-[1.05rem] text-ink-faint">{i + 1}</span>
-                      <ClubCrest team={t} size="xs" />
+                      <PlayerFace name={p.name} face={p.face} size="xs" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium text-ink">{p.name}</span>
                         <span className="block text-[0.72rem] text-ink-soft">{teamShort(p.teamId)}, {p.pos}</span>
