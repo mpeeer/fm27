@@ -1,0 +1,44 @@
+{
+  "name": "golden-goal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Golden Goal 27 \u2014 a browser football manager career mode with a 3D match engine, built with React, Tailwind CSS and shadcn/ui.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 3000",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 3000",
+    "start": "vite --host 0.0.0.0 --port 3000",
+    "smoke": "node tools/smoke.mjs && node tools/career-smoke.mjs",
+    "smoke:engine": "node tools/smoke.mjs",
+    "smoke:career": "node tools/career-smoke.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "^6.0.2",
+    "@fontsource/barlow": "^6.0.3",
+    "@fontsource/barlow-condensed": "^6.0.3",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "cn": "^0.5.2",
+    "lucide-react": "^1.98.0",
+    "next-themes": "^0.4.6",
+    "radix-ui": "^1.10.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "shadcn": "^4.24.2",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "^3.7.3",
+    "three": "0.188.0",
+    "tw-animate-css": "^1.5.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}
